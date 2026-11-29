@@ -138,7 +138,7 @@ class AccessibilityGestures @Inject constructor(
         Timber.d("click $location x$times")
 
         repeat(times) {
-            performGesture(stroke)
+            check(performGesture(stroke)) { "Android rejected or cancelled tap" }
         }
 
         wait(gesturePrefs.clickWaitTime)
@@ -159,7 +159,11 @@ class AccessibilityGestures @Inject constructor(
             }
         }
 
-        TapperService.instance?.dispatchGesture(gestureDesc, callback, null)
+        val accepted = TapperService.instance?.dispatchGesture(gestureDesc, callback, null) == true
+        if (!accepted && it.isActive) {
+            Timber.w("Gesture rejected by Android")
+            it.resume(false)
+        }
     }
 
     override fun close() {}
