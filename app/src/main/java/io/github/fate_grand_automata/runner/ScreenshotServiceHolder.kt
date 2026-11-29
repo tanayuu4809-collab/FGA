@@ -41,7 +41,7 @@ class ScreenshotServiceHolder @Inject constructor(
         private set
 
     fun prepareScreenshotService() {
-        val landscapeMetrics = display.metrics.makeLandscape()
+        val landscapeMetrics = display.metrics
         val size = Size(landscapeMetrics.widthPixels, landscapeMetrics.heightPixels)
         val scale = RealScale(
             gameAreaManager = FgoGameAreaManager(
