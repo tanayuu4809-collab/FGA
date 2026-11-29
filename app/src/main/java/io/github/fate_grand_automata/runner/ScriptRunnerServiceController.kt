@@ -125,7 +125,7 @@ class ScriptRunnerServiceController @Inject constructor(
         Timber.v(if (isLandscape) "LANDSCAPE" else "PORTRAIT")
 
         // Hide overlay in Portrait orientation (unless Surface Duo)
-        return isLandscape || prefsCore.gameAreaMode.get() == GameAreaMode.Duo
+        return true
     }
 
     fun onNewMediaProjectionToken() {
