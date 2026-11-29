@@ -7,6 +7,8 @@ import android.hardware.display.VirtualDisplay
 import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
+import android.os.SystemClock
+import timber.log.Timber
 import io.github.fate_grand_automata.util.KnownException
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.lib_automata.ColorManager
@@ -134,6 +136,9 @@ class MediaProjectionScreenshotService(
                 }
         }
 
+        if (!hasFrame) {
+            Timber.i("First capture received: %dx%d", bufferMat.cols(), bufferMat.rows())
+        }
         hasFrame = true
     }
 
@@ -154,20 +159,22 @@ class MediaProjectionScreenshotService(
             throw KnownException(KnownException.Reason.NoVirtualDisplay)
         }
 
-        if (!firstFrame.await(FIRST_FRAME_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            throw KnownException(KnownException.Reason.NoScreenshotReceived)
-        }
-
-        /*
-         * close() counts the latch down too, so revoking the projection mid-wait doesn't
-         * leave the script sitting here for the full timeout.
-         */
-        if (closed.get()) {
-            throw KnownException(KnownException.Reason.ScreenCaptureStopped)
-        }
-
-        return imageReader.acquireLatestImage()
-            ?: throw KnownException(KnownException.Reason.NoScreenshotReceived)
+        // Some devices deliver the callback before the image can be acquired,
+        // or delay the callback while another split-screen window has focus.
+        val deadline = SystemClock.elapsedRealtime() + FIRST_FRAME_TIMEOUT_SECONDS * 1000L
+        do {
+            if (closed.get()) {
+                throw KnownException(KnownException.Reason.ScreenCaptureStopped)
+            }
+            imageReader.acquireLatestImage()?.let { return it }
+            if (firstFrame.count > 0L) {
+                firstFrame.await(25L, TimeUnit.MILLISECONDS)
+            } else {
+                SystemClock.sleep(25L)
+            }
+        } while (SystemClock.elapsedRealtime() < deadline)
+        Timber.w("No capture frame received: %dx%d density=%d", imageSize.width, imageSize.height, screenDensity)
+        throw KnownException(KnownException.Reason.NoScreenshotReceived)
     }
 
     override fun close() {
