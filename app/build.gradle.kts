@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.fate_grand_automata"
-        minSdk = 24
+        minSdk = 30
         targetSdk = 36
         versionCode = System.getenv("FGA_VERSION_CODE")?.toInt() ?: 1
         versionName = System.getenv("FGA_VERSION_NAME") ?: System.getenv("FGA_VERSION_CODE") ?: "0.1.0"
@@ -58,7 +58,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         getByName("release") {
-            isMinifyEnabled = true
+            isMinifyEnabled = false
             // TODO test app extensively before enabling
             // isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -66,7 +66,7 @@ android {
         }
         create("ci") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".shark9"
             signingConfig = signingConfigs.getByName("debug")
 
             ndk {

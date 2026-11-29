@@ -27,7 +27,8 @@ class TapperService : AccessibilityService() {
 
         // We only want events from FGO
         serviceInfo = serviceInfo.apply {
-            packageNames = GameServers.packageNames.keys.toTypedArray()
+            // Window enumeration is needed even when FGO is not focused.
+            packageNames = null
         }
 
         instance = this
@@ -73,6 +74,8 @@ class TapperService : AccessibilityService() {
             else -> {}
         }
     }
+
+    internal fun noteServer(server: GameServer) { detectedFgoServer = server }
 
     override fun onInterrupt() {}
 }

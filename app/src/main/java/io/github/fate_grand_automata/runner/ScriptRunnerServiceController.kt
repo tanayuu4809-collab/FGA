@@ -87,7 +87,7 @@ class ScriptRunnerServiceController @Inject constructor(
             }
         }
 
-        val willAskForToken = prefs.wantsMediaProjectionToken && !hasMediaProjectionToken
+        val willAskForToken = false
 
         if (!willAskForToken) {
             if (shouldDisplayPlayButton()) {

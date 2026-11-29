@@ -195,7 +195,7 @@ private fun toggleOverlayService(
     if (ScriptRunnerService.serviceStarted.value) {
         ScriptRunnerService.stopService(context)
     } else {
-        if (vm.prefs.wantsMediaProjectionToken) {
+        if (android.os.Build.VERSION.SDK_INT < 30 && vm.prefs.wantsMediaProjectionToken) {
             if (ScriptRunnerService.mediaProjectionToken == null) {
                 startMediaProjection()
                 return

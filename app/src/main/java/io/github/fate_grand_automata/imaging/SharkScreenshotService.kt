@@ -1,0 +1,112 @@
+package io.github.fate_grand_automata.imaging
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.Display
+import io.github.fate_grand_automata.accessibility.SharkWindow
+import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.scripts.FgoGameAreaManager
+import io.github.fate_grand_automata.util.KnownException
+import io.github.lib_automata.ColorManager
+import io.github.lib_automata.Pattern
+import io.github.lib_automata.RealScale
+import io.github.lib_automata.ScreenshotService
+import org.opencv.android.Utils
+import org.opencv.core.Mat
+import org.opencv.core.Rect
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
+import timber.log.Timber
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+
+internal class SharkScreenshotService(private val colorManager: ColorManager) : ScreenshotService {
+    private val rgba = Mat()
+    private val masked = Mat()
+    private val scaled = Mat()
+    private val output = Mat()
+    private val pattern = DroidCvPattern(output, ownsMat = false)
+    private var closed = false
+    private var lastRequest = 0L
+
+    private fun fail(): Nothing = throw KnownException(KnownException.Reason.NoScreenshotReceived)
+
+    private fun requestBitmap(): Bitmap {
+        val service = TapperService.instance ?: fail()
+        val result = CompletableFuture<Bitmap>()
+        val wait = 400L - (SystemClock.elapsedRealtime() - lastRequest)
+        if (wait > 0) SystemClock.sleep(wait)
+        if (!SharkWindow.valid(false)) fail()
+        lastRequest = SystemClock.elapsedRealtime()
+        service.takeScreenshot(Display.DEFAULT_DISPLAY, Executor { it.run() }, object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                val buffer = screenshot.hardwareBuffer
+                var hardware: Bitmap? = null
+                try {
+                    hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                    val software = hardware?.copy(Bitmap.Config.ARGB_8888, false) ?: error("No bitmap")
+                    if (!result.complete(software)) software.recycle()
+                } catch (e: Exception) {
+                    result.completeExceptionally(e)
+                } finally {
+                    hardware?.recycle()
+                    buffer.close()
+                }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                Timber.w("SHARK capture OS error %d", errorCode)
+                result.completeExceptionally(IllegalStateException("Screenshot error " + errorCode))
+            }
+        })
+        return try {
+            result.get(3, TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            if (!result.cancel(false) && !result.isCompletedExceptionally) result.getNow(null)?.recycle()
+            Timber.w(e, "SHARK capture failed")
+            fail()
+        }
+    }
+
+    @Synchronized override fun takeScreenshot(): Pattern {
+        if (closed) throw KnownException(KnownException.Reason.ScreenCaptureStopped)
+        val region = SharkWindow.current?.region ?: fail()
+        val bitmap = requestBitmap()
+        try {
+            if (!SharkWindow.valid(false) || region.right > bitmap.width || region.bottom > bitmap.height) fail()
+            val scale = RealScale(FgoGameAreaManager(region.size) { region.location }).screenToImage ?: 1.0
+            val w = (bitmap.width * scale).roundToInt()
+            val h = (bitmap.height * scale).roundToInt()
+            if (w !in 1..8192 || h !in 1..8192 || w.toLong() * h > 12000000L) fail()
+            Utils.bitmapToMat(bitmap, rgba)
+            // Preserve FGA's full-screen coordinate system, but remove other apps' pixels.
+            masked.create(rgba.rows(), rgba.cols(), rgba.type())
+            masked.setTo(org.opencv.core.Scalar.all(0.0))
+            val rect = Rect(region.x, region.y, region.width, region.height)
+            rgba.submat(rect).use { source ->
+                masked.submat(rect).use { dest -> source.copyTo(dest) }
+            }
+            Imgproc.resize(masked, scaled, Size(w.toDouble(), h.toDouble()), 0.0, 0.0,
+                if (scale > 1.0) Imgproc.INTER_CUBIC else Imgproc.INTER_AREA)
+            Imgproc.cvtColor(scaled, output, if (colorManager.isColor) Imgproc.COLOR_RGBA2BGR else Imgproc.COLOR_RGBA2GRAY)
+            Timber.d("SHARK capture %dx%d region=%s scale=%.3f output=%dx%d", bitmap.width, bitmap.height, region, scale, w, h)
+            return pattern
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    override fun startRecording(): AutoCloseable? = null
+
+    @Synchronized override fun close() {
+        if (closed) return
+        closed = true
+        rgba.release()
+        masked.release()
+        scaled.release()
+        output.release()
+    }
+}

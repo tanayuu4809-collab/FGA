@@ -45,7 +45,7 @@ class AccessibilityGestures @Inject constructor(
             0,
             gesturePrefs.swipeDuration.inWholeMilliseconds
         )
-        performGesture(swipeStroke)
+        check(performGesture(swipeStroke)) { "FGO focus lost or gesture cancelled" }
 
         wait(gesturePrefs.swipeWaitTime)
     }
@@ -79,7 +79,7 @@ class AccessibilityGestures @Inject constructor(
             200L,
             true
         ).also {
-            performGesture(it)
+            check(performGesture(it)) { "FGO focus lost or gesture cancelled" }
         }
 
         while (distanceLeft > 0) {
@@ -99,7 +99,7 @@ class AccessibilityGestures @Inject constructor(
                 swipeDuration,
                 true
             ).also {
-                performGesture(it)
+                check(performGesture(it)) { "FGO focus lost or gesture cancelled" }
             }
 
             from = to
@@ -114,11 +114,13 @@ class AccessibilityGestures @Inject constructor(
             400L,
             false
         ).also {
-            performGesture(it)
+            check(performGesture(it)) { "FGO focus lost or gesture cancelled" }
         }
     }
 
     override fun swipe(start: Location, end: Location) = runBlocking {
+        SharkWindow.requirePoint(start)
+        SharkWindow.requirePoint(end)
         Timber.d("swipe $start, $end")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -138,6 +140,7 @@ class AccessibilityGestures @Inject constructor(
         Timber.d("click $location x$times")
 
         repeat(times) {
+            SharkWindow.requirePoint(location)
             check(performGesture(stroke)) { "Android rejected or cancelled tap" }
         }
 
@@ -159,7 +162,7 @@ class AccessibilityGestures @Inject constructor(
             }
         }
 
-        val accepted = TapperService.instance?.dispatchGesture(gestureDesc, callback, null) == true
+        val accepted = SharkWindow.valid(true) && TapperService.instance?.dispatchGesture(gestureDesc, callback, null) == true
         if (!accepted && it.isActive) {
             Timber.w("Gesture rejected by Android")
             it.resume(false)
