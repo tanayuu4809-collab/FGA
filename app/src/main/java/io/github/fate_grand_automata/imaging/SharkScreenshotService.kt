@@ -18,6 +18,7 @@ import org.opencv.core.Rect
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 import timber.log.Timber
+import io.github.fate_grand_automata.util.SharkDiagnostics
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -32,7 +33,10 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
     private var closed = false
     private var lastRequest = 0L
 
-    private fun fail(): Nothing = throw KnownException(KnownException.Reason.NoScreenshotReceived)
+    private fun fail(reason: String = "no valid FGO screenshot"): Nothing {
+        SharkDiagnostics.write("Capture failed: $reason")
+        throw KnownException(KnownException.Reason.NoScreenshotReceived)
+    }
 
     private fun requestBitmap(): Bitmap {
         val service = TapperService.instance ?: fail()
@@ -58,6 +62,7 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
             }
 
             override fun onFailure(errorCode: Int) {
+                SharkDiagnostics.write("Capture OS error: $errorCode")
                 Timber.w("SHARK capture OS error %d", errorCode)
                 result.completeExceptionally(IllegalStateException("Screenshot error " + errorCode))
             }
@@ -67,7 +72,7 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
         } catch (e: Exception) {
             if (!result.cancel(false) && !result.isCompletedExceptionally) result.getNow(null)?.recycle()
             Timber.w(e, "SHARK capture failed")
-            fail()
+            fail(e.javaClass.simpleName)
         }
     }
 
@@ -76,11 +81,11 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
         val region = SharkWindow.current?.region ?: fail()
         val bitmap = requestBitmap()
         try {
-            if (!SharkWindow.valid(false) || region.right > bitmap.width || region.bottom > bitmap.height) fail()
+            if (!SharkWindow.valid(false) || region.right > bitmap.width || region.bottom > bitmap.height) fail("window bounds outside bitmap or changed: $region bitmap=${bitmap.width}x${bitmap.height}")
             val scale = RealScale(FgoGameAreaManager(region.size) { region.location }).screenToImage ?: 1.0
             val w = (bitmap.width * scale).roundToInt()
             val h = (bitmap.height * scale).roundToInt()
-            if (w !in 1..8192 || h !in 1..8192 || w.toLong() * h > 12000000L) fail()
+            if (w !in 1..8192 || h !in 1..8192 || w.toLong() * h > 12000000L) fail("scaled frame exceeds limit: ${w}x${h}")
             Utils.bitmapToMat(bitmap, rgba)
             // Preserve FGA's full-screen coordinate system, but remove other apps' pixels.
             masked.create(rgba.rows(), rgba.cols(), rgba.type())
@@ -93,6 +98,7 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
                 if (scale > 1.0) Imgproc.INTER_CUBIC else Imgproc.INTER_AREA)
             Imgproc.cvtColor(scaled, output, if (colorManager.isColor) Imgproc.COLOR_RGBA2BGR else Imgproc.COLOR_RGBA2GRAY)
             Timber.d("SHARK capture %dx%d region=%s scale=%.3f output=%dx%d", bitmap.width, bitmap.height, region, scale, w, h)
+            SharkDiagnostics.write("Capture: ${bitmap.width}x${bitmap.height} region=$region scale=$scale output=${w}x${h}")
             return pattern
         } finally {
             bitmap.recycle()

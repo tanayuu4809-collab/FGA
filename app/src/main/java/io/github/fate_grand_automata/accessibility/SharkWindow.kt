@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
 import timber.log.Timber
+import io.github.fate_grand_automata.util.SharkDiagnostics
 
 internal object SharkWindow {
     data class Target(val id: Int, val region: Region, val focused: Boolean)
@@ -16,8 +17,8 @@ internal object SharkWindow {
 
     private fun read(): Target? {
         val service = TapperService.instance ?: return null
-        if (!service.getSystemService(PowerManager::class.java).isInteractive ||
-            service.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return null
+        if (service.getSystemService(PowerManager::class.java)?.isInteractive != true ||
+            service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false) return null
         return try {
             var result: Target? = null
             for (window in service.windows) {
@@ -43,14 +44,17 @@ internal object SharkWindow {
     fun begin(): Boolean {
         val target = read()
         current = target?.takeIf { it.focused }
+        SharkDiagnostics.write("Start: $current")
         Timber.i("SHARK start: %s", current)
         return current != null
     }
 
     fun valid(focus: Boolean): Boolean {
         val expected = current ?: return false
-        val actual = read() ?: return false
-        return actual.id == expected.id && actual.region == expected.region && (!focus || actual.focused)
+        val actual = read()
+        val ok = actual != null && actual.id == expected.id && actual.region == expected.region && (!focus || actual.focused)
+        if (!ok) SharkDiagnostics.write("Window changed: expected=$expected actual=$actual focusRequired=$focus")
+        return ok
     }
 
     fun requirePoint(point: Location) {
@@ -58,6 +62,7 @@ internal object SharkWindow {
         check(valid(true) && point.x >= r.x && point.x < r.right && point.y >= r.y && point.y < r.bottom) {
             "FGO window moved or lost focus; stop and restart"
         }
+        SharkDiagnostics.write("Tap requested: $point inside $r")
         Timber.d("SHARK tap %s inside %s", point, r)
     }
 }

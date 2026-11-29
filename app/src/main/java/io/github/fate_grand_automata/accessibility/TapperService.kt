@@ -23,6 +23,8 @@ class TapperService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        io.github.fate_grand_automata.util.SharkDiagnostics.init(this)
+        io.github.fate_grand_automata.util.SharkDiagnostics.write("Accessibility connected")
         Timber.i("Accessibility Service bound to system")
 
         // We only want events from FGO

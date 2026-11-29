@@ -154,16 +154,19 @@ class AccessibilityGestures @Inject constructor(
 
         val callback = object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
-                it.resume(true)
+                io.github.fate_grand_automata.util.SharkDiagnostics.write("Gesture completed")
+                if (it.isActive) it.resume(true)
             }
 
             override fun onCancelled(gestureDescription: GestureDescription?) {
-                it.resume(false)
+                io.github.fate_grand_automata.util.SharkDiagnostics.write("Gesture cancelled")
+                if (it.isActive) it.resume(false)
             }
         }
 
         val accepted = SharkWindow.valid(true) && TapperService.instance?.dispatchGesture(gestureDesc, callback, null) == true
         if (!accepted && it.isActive) {
+            io.github.fate_grand_automata.util.SharkDiagnostics.write("Gesture rejected or focus lost")
             Timber.w("Gesture rejected by Android")
             it.resume(false)
         }

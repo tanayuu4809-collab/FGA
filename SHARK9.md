@@ -1,2 +1,4 @@
 # SHARK 9 experimental
 Android 11+. Separate application ID io.github.fate_grand_automata.shark9. Existing FGA battle configuration and script logic retained. The capture backend uses the accessibility screenshot API and a single frozen FGO window rectangle for the script. Other windows are masked; the full-screen scaled coordinate frame is retained for the existing FGA matcher. Recording is unavailable. Start with FGO focused and keep the divider fixed during a run. Focus/geometry changes reject input; restart after refocusing. No background operation without focus is claimed. Logcat tag/messages SHARK capture/start/tap. Device verification pending.
+
+Diagnostic share: the main screen heading button 診断ログ共有 shares a rotating local text log (approximately 128 KiB). It records window geometry, focus, capture dimensions, OS errors and gesture outcomes. No screenshots or account data are stored in this log.

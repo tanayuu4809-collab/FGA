@@ -227,6 +227,7 @@ private fun MainScreenContent(
     toggleAccessibilityService: () -> Unit,
     languagePref: LanguagePref
 ) {
+    val diagnosticContext = LocalContext.current
     Box {
         LazyColumn(
             modifier = Modifier
@@ -235,8 +236,12 @@ private fun MainScreenContent(
             item {
                 Heading(stringResource(R.string.app_name)) {
                     HeadingButton(
-                        text = "Build: ${BuildConfig.VERSION_CODE}",
+                        text = "SHARK: ${BuildConfig.VERSION_CODE}",
                         onClick = { navigate(MainScreenDestinations.Releases) }
+                    )
+                    HeadingButton(
+                        text = "診断ログ共有",
+                        onClick = { io.github.fate_grand_automata.util.SharkDiagnostics.share(diagnosticContext) }
                     )
 
                     HeadingButton(
