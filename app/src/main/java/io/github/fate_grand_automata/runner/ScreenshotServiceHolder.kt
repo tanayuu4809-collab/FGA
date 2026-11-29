@@ -45,8 +45,8 @@ class ScreenshotServiceHolder @Inject constructor(
         val size = Size(landscapeMetrics.widthPixels, landscapeMetrics.heightPixels)
         val scale = RealScale(
             gameAreaManager = FgoGameAreaManager(
-                size,
-                offset = { Location() }
+                platformImpl.windowRegion.size,
+                offset = { platformImpl.windowRegion.location }
             )
         ).screenToImage
 
