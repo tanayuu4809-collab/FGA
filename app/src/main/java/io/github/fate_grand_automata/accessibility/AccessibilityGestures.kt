@@ -164,7 +164,9 @@ class AccessibilityGestures @Inject constructor(
             }
         }
 
-        val accepted = SharkWindow.valid(true) && TapperService.instance?.dispatchGesture(gestureDesc, callback, null) == true
+        // In split screen, the target FGO window may not own input focus.
+        // The target window identity and tap bounds are checked by SharkWindow.requirePoint.
+        val accepted = SharkWindow.valid(false) && TapperService.instance?.dispatchGesture(gestureDesc, callback, null) == true
         if (!accepted && it.isActive) {
             io.github.fate_grand_automata.util.SharkDiagnostics.write("Gesture rejected or focus lost")
             Timber.w("Gesture rejected by Android")
