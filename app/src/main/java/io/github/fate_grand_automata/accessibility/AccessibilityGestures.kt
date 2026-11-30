@@ -9,6 +9,7 @@ import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
 import io.github.lib_automata.Waiter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import timber.log.Timber
@@ -119,29 +120,59 @@ class AccessibilityGestures @Inject constructor(
     }
 
     override fun swipe(start: Location, end: Location) = runBlocking {
-        Timber.d("swipe $start, $end")
+        ensureFgoFocus()
+        val physicalStart = SharkWindow.toPhysical(start)
+        val physicalEnd = SharkWindow.toPhysical(end)
+        SharkWindow.requirePhysicalPoint(physicalStart)
+        SharkWindow.requirePhysicalPoint(physicalEnd)
+
+        Timber.d("swipe $start -> $physicalStart, $end -> $physicalEnd")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            swipe8(start, end)
-        } else swipe7(start, end)
+            swipe8(physicalStart, physicalEnd)
+        } else swipe7(physicalStart, physicalEnd)
     }
 
     override fun click(location: Location, times: Int) = runBlocking {
-        val swipePath = Path().moveTo(location)
-
-        val stroke = GestureDescription.StrokeDescription(
-            swipePath,
-            gesturePrefs.clickDelay.inWholeMilliseconds,
-            gesturePrefs.clickDuration.inWholeMilliseconds
-        )
-
         Timber.d("click $location x$times")
 
         repeat(times) {
-            performGesture(stroke)
+            ensureFgoFocus()
+            val physical = SharkWindow.toPhysical(location)
+            SharkWindow.requirePhysicalPoint(physical)
+
+            val stroke = GestureDescription.StrokeDescription(
+                Path().moveTo(physical),
+                gesturePrefs.clickDelay.inWholeMilliseconds,
+                gesturePrefs.clickDuration.inWholeMilliseconds
+            )
+
+            check(performGesture(stroke)) { "Android rejected or cancelled FGO tap" }
         }
 
         wait(gesturePrefs.clickWaitTime)
+    }
+
+    /**
+     * SHARK can consume the first touch only to focus a split pane. If the
+     * letterbox gives us a guaranteed non-game area, focus there first so the
+     * actual FGA tap remains exactly one upstream tap.
+     */
+    private suspend fun ensureFgoFocus() {
+        if (SharkWindow.current == null) return
+        if (SharkWindow.preview()?.focused != false) return
+
+        val focusPoint = SharkWindow.safeFocusPoint() ?: return
+        SharkWindow.requirePhysicalPoint(focusPoint)
+
+        val focusStroke = GestureDescription.StrokeDescription(
+            Path().moveTo(focusPoint),
+            0,
+            maxOf(1L, gesturePrefs.clickDuration.inWholeMilliseconds)
+        )
+
+        performGesture(focusStroke)
+        delay(120)
     }
 
     private suspend fun performGesture(StrokeDesc: GestureDescription.StrokeDescription): Boolean = suspendCancellableCoroutine {
@@ -159,7 +190,13 @@ class AccessibilityGestures @Inject constructor(
             }
         }
 
-        TapperService.instance?.dispatchGesture(gestureDesc, callback, null)
+        val targetValid = SharkWindow.current == null || SharkWindow.valid(false)
+        val accepted = targetValid &&
+            TapperService.instance?.dispatchGesture(gestureDesc, callback, null) == true
+
+        if (!accepted && it.isActive) {
+            it.resume(false)
+        }
     }
 
     override fun close() {}
