@@ -13,9 +13,12 @@ class SupportPrefsCore(
     val preferredCEs = maker.stringSet("support_pref_ce_list")
     val friendsOnly = maker.bool("support_friends_only")
 
+    // SHARK 9 defaults to selecting the first visible support when a
+    // profile has no explicit support_mode preference yet. Do not change the
+    // user's chosen battle profile or overwrite any saved support mode.
     val selectionMode = maker.enum(
         "support_mode",
-        SupportSelectionModeEnum.Preferred
+        SupportSelectionModeEnum.First
     )
 
     val fallbackTo = maker.enum(
