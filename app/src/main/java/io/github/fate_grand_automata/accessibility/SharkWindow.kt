@@ -11,7 +11,7 @@ import timber.log.Timber
 import io.github.fate_grand_automata.util.SharkDiagnostics
 
 internal object SharkWindow {
-    data class Target(val id: Int, val region: Region, val focused: Boolean)
+    data class Target(val id: Int, val packageName: String, val region: Region, val focused: Boolean)
     @Volatile var current: Target? = null
         private set
 
@@ -31,7 +31,7 @@ internal object SharkWindow {
                 val rect = Rect()
                 window.getBoundsInScreen(rect)
                 if (rect.width() < 160 || rect.height() < 120 || rect.left < 0 || rect.top < 0) return null
-                result = Target(window.id, Region(rect.left, rect.top, rect.width(), rect.height()), window.isFocused)
+                result = Target(window.id, pkg, Region(rect.left, rect.top, rect.width(), rect.height()), window.isFocused)
                 service.noteServer(server)
             }
             result
@@ -55,7 +55,17 @@ internal object SharkWindow {
     fun valid(focus: Boolean): Boolean {
         val expected = current ?: return false
         val actual = read()
-        val ok = actual != null && actual.id == expected.id && actual.region == expected.region && (!focus || actual.focused)
+        // Android may reassign AccessibilityWindowInfo.id on split-screen
+        // focus transitions. A new ID does not mean a new target app.
+        // Keep package and exact geometry pinned to avoid tapping a
+        // different window or stale coordinates.
+        val ok = actual != null &&
+            actual.packageName == expected.packageName &&
+            actual.region == expected.region &&
+            (!focus || actual.focused)
+        if (ok && actual!!.id != expected.id) {
+            SharkDiagnostics.write("FGO window ID rebound: ${expected.id} -> ${actual.id}; package and bounds unchanged")
+        }
         if (!ok) SharkDiagnostics.write("Window changed: expected=$expected actual=$actual focusRequired=$focus")
         return ok
     }
