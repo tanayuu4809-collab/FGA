@@ -462,6 +462,7 @@ class ScriptManager @Inject constructor(
                 return@launch
             }
 
+            io.github.fate_grand_automata.util.SharkDiagnostics.write("AutoDetect: mode=$detectedMode")
             val skillUpgradeState = hiltEntryPoint.skillUpgradeState()
             val resp = scriptPicker(context, detectedMode, skillUpgradeState)
 
