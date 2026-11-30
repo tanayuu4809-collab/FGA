@@ -67,10 +67,7 @@ fun ScriptRunnerUI(
         darkTheme = true,
         background = Color.Transparent
     ) {
-        Row(
-            modifier = Modifier
-                .padding(5.dp)
-        ) {
+        Row(modifier = Modifier.padding(1.dp)) {
             val dragModifier = Modifier
                 .pointerInput(Unit) {
                     detectDragGestures { change, dragAmount ->
@@ -130,7 +127,7 @@ fun ScriptRunnerUI(
                             }
                         }
                     },
-                    modifier = Modifier.padding(18.dp, 10.dp)
+                    modifier = Modifier.padding(12.dp, 8.dp)
                 ) {
                     Icon(
                         painter = when (state) {
@@ -226,24 +223,22 @@ private fun SharkIndicator(active: Boolean, modifier: Modifier = Modifier) {
             delay(500)
         }
     }
+    // Small, icon-only indicator: the original 150dp diagnostic label could
+    // cover the game viewport and corrupt image matching in split-screen mode.
+    // Keep the same state colors; logs retain the detailed information.
     Surface(
-        modifier = modifier.padding(end = 4.dp),
-        color = Color(0xE8212937),
-        shape = RoundedCornerShape(12.dp)
+        modifier = modifier.padding(end = 2.dp),
+        color = Color(0x88212937),
+        shape = CircleShape
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(4.dp)
-        ) {
-            Image(
-                painter = painterResource(R.drawable.shark_suzune),
-                contentDescription = "涼音ちゃん 認識状態",
-                modifier = Modifier.size(32.dp).clip(CircleShape).border(2.dp, tint, CircleShape)
-            )
-            Column(modifier = Modifier.padding(start = 5.dp).widthIn(max = 108.dp)) {
-                Text(label, color = tint, fontSize = 11.sp, maxLines = 2)
-                if (detail.isNotEmpty()) Text(detail, color = Color.White, fontSize = 9.sp)
-            }
-        }
+        Image(
+            painter = painterResource(R.drawable.shark_suzune),
+            contentDescription = "涼音認識状態: $label $detail",
+            modifier = Modifier
+                .padding(2.dp)
+                .size(22.dp)
+                .clip(CircleShape)
+                .border(2.dp, tint, CircleShape)
+        )
     }
 }
