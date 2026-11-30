@@ -30,6 +30,10 @@ class AutoDetect @Inject constructor(
         val emberSearchRegion = locations.scriptArea.let {
             it.copy(width = it.width / 3)
         }
+        val supportFallbackRegion = locations.scriptArea.let {
+            val width = it.width / 3
+            it.copy(x = it.right - width, width = width)
+        }
 
         return when {
             images[Images.FriendSummon] in locations.fp.summonCheck ||
@@ -48,7 +52,7 @@ class AutoDetect @Inject constructor(
             // FGO script area so a shifted support button still selects the
             // native Support Image Maker flow instead of generic Battle.
             (locations.support.confirmSetupButtonRegion.exists(images[Images.SupportConfirmSetupButton], similarity = 0.75) ||
-                    locations.scriptArea.exists(images[Images.SupportConfirmSetupButton], similarity = 0.70)) ->
+                    supportFallbackRegion.exists(images[Images.SupportConfirmSetupButton], similarity = 0.70)) ->
                 ScriptModeEnum.SupportImageMaker
 
             enhancementScreen.isSkillEnhancementMenu() ->
