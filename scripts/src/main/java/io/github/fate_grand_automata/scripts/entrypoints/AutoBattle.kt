@@ -22,6 +22,7 @@ import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Match
+import io.github.lib_automata.Location
 import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -92,6 +93,12 @@ class AutoBattle @Inject constructor(
     private var canScreenshotBondCE = false
 
     private var isQuestClose = false
+
+    // Only engage recovery if the stock FGA validators found no known screen.
+    private var unknownPollCount = 0
+    private var recoveryCandidate: String? = null
+    private var recoveryMatches = 0
+    private var lastRecoveryTapAt = 0L
 
     override fun script(): Nothing {
         try {
@@ -201,20 +208,98 @@ class AutoBattle @Inject constructor(
             { isBetweenWaves() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
-        // Loop through SCREENS until a Validator returns true
+        // Original FGA gets first refusal on every frame, especially result
+        // handling. Only unmatched frames are eligible for safe story recovery.
         while (true) {
             val actor = useSameSnapIn {
-                screens
-                    .asSequence()
+                screens.asSequence()
                     .filter { (validator, _) -> validator() }
-                    .map { (_, actor) -> actor }
+                    .map { (_, action) -> action }
                     .firstOrNull()
             }
 
-            actor?.invoke()
-
+            if (actor != null) {
+                unknownPollCount = 0
+                recoveryCandidate = null
+                recoveryMatches = 0
+                actor.invoke()
+            } else {
+                recoverUnrecognizedScreen()
+            }
             0.5.seconds.wait()
         }
+    }
+
+    private data class RecoveryTarget(val kind: String, val point: Location)
+
+    // Never use arbitrary "tap to advance" fallbacks. Match real visible controls
+    // twice using independent captures; FGA result/quest handlers take priority.
+    private fun recoverUnrecognizedScreen() {
+        unknownPollCount++
+        if (unknownPollCount % 3 != 0) return
+
+        val target = useSameSnapIn {
+            val close = locations.storyCloseRecoveryRegion
+                .find(images[Images.Close], similarity = 0.93)
+            if (close != null) {
+                RecoveryTarget("CLOSE", close.region.center)
+            } else {
+                val text = runCatching {
+                    locations.storyNextRecoveryRegion.detectText(upscale = true)
+                }.getOrDefault("")
+                if (Regex("""\bNEXT\b""", RegexOption.IGNORE_CASE).containsMatchIn(text))
+                    RecoveryTarget("NEXT", locations.storyNextRecoveryRegion.center)
+                else null
+            }
+        }
+
+        if (target == null) {
+            recoveryCandidate = null
+            recoveryMatches = 0
+            if (unknownPollCount % 30 == 0) println("FGA-BLUESTACKS: unrecognized screen for " + unknownPollCount / 2 + "s")
+            return
+        }
+
+        recoveryMatches = if (target.kind == recoveryCandidate) recoveryMatches + 1 else 1
+        recoveryCandidate = target.kind
+        if (recoveryMatches < 2) {
+            println("FGA-BLUESTACKS: candidate " + target.kind)
+            return
+        }
+        val now = System.nanoTime()
+        if (now - lastRecoveryTapAt < 2_500_000_000L) return
+
+        println("FGA-BLUESTACKS: verified " + target.kind + " -> tap " + target.point)
+        target.point.click()
+        lastRecoveryTapAt = System.nanoTime()
+        recoveryMatches = 0
+        recoveryCandidate = null
+        unknownPollCount = 0
+    }
+
+    private fun partyScreenVisible(): Boolean {
+        if (isInSupport()) return false
+        if (locations.selectedPartyRegion.exists(images[Images.SelectedParty], similarity = 0.74))
+            return true
+        // Event party screens can show LIMITED. OCR is only a fallback.
+        val header = runCatching {
+            locations.partyHeaderRecoveryRegion.detectText(upscale = true)
+        }.getOrDefault("")
+        return Regex("""L[1I]M[1I]TED""", RegexOption.IGNORE_CASE).containsMatchIn(header)
+    }
+
+    private fun awaitPartyScreen() {
+        var consecutive = 0
+        repeat(16) {
+            val visible = useSameSnapIn { partyScreenVisible() }
+            consecutive = if (visible) consecutive + 1 else 0
+            if (consecutive >= 2) {
+                println("FGA-BLUESTACKS: party confirmed")
+                return
+            }
+            0.6.seconds.wait()
+        }
+        error("BLUESTACKS: party not confirmed; no blind Start Quest tap")
     }
 
     /**
@@ -434,13 +519,11 @@ class AutoBattle @Inject constructor(
         support.selectSupport()
 
         if (!isContinuing) {
-            4.seconds.wait()
+            // Detect actual party screen instead of assuming a fixed transition time.
+            awaitPartyScreen()
             startQuest()
-
-            // Wait timer till battle starts.
-            // Uses less battery to wait than to search for images for a few seconds.
-            // Adjust according to device.
-            5.seconds.wait()
+            // Short settle time; the main loop will recognize post-battle screens.
+            0.5.seconds.wait()
         }
     }
 
@@ -486,11 +569,10 @@ class AutoBattle @Inject constructor(
      * 2. A boost item is selected if [IPreferences.boostItemSelectionMode] is set (needed in some events)
      * 3. The story is skipped if [IPreferences.storySkip] is activated
      */
-    private
-
-    fun startQuest() {
+    private fun startQuest() {
         partySelection.selectParty()
-
+        // Party selection can redraw the same screen; wait before pressing Start.
+        awaitPartyScreen()
         locations.menuStartQuestClick.click()
 
         2.seconds.wait()
