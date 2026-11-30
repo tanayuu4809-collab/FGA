@@ -1,0 +1,51 @@
+name: SHARK 9 fullscreen recovery APK
+on:
+  push:
+    branches: [shark9-fullscreen-recovery]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: shark9-fga-fullscreen-recovery
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      FGA_VERSION_CODE: ${{ github.run_number }}
+      FGA_VERSION_NAME: shark9-fullscreen-${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check SDK and wrapper
+        run: |
+          set -eu
+          chmod +x gradlew
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          if [ ! -f "$sdk/platforms/android-37.1/android.jar" ]; then
+            manager="$(command -v sdkmanager || true)"
+            if [ -z "$manager" ]; then manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n1)"; fi
+            test -n "$manager"
+            "$manager" --sdk_root="$sdk" 'platforms;android-37.1'
+          fi
+      - name: Test and build APK
+        run: |
+          ./gradlew --no-daemon :scripts:test :app:assembleCi
+          cp app/build/outputs/apk/ci/app-ci.apk FGA-SHARK9-FULLSCREEN.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FGA-SHARK9-FULLSCREEN
+          path: FGA-SHARK9-FULLSCREEN.apk
+          if-no-files-found: error
+      - name: Publish APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="shark9-fullscreen-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" FGA-SHARK9-FULLSCREEN.apk --target "$GITHUB_SHA" --title "SHARK9 fullscreen recovery $tag" --notes "Full-screen party confirmation + guarded NEXT/CLOSE fallback. Original FGA result handling unchanged. Device validation pending." --prerelease
