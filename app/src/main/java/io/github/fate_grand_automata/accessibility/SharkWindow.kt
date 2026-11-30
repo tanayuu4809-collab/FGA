@@ -64,7 +64,7 @@ internal object SharkWindow {
             actual.packageName == expected.packageName &&
             actual.region == expected.region &&
             (!focus || actual.focused)
-        if (ok && actual!!.id != expected.id) {
+        if (actual != null && ok && actual.id != expected.id) {
             current = actual
             SharkDiagnostics.write("FGO window ID rebound: ${expected.id} -> ${actual.id}; package and bounds unchanged")
         }
