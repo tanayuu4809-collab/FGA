@@ -11,6 +11,9 @@ on:
       - '.ci/**'
 permissions:
   contents: write
+concurrency:
+  group: shark-poco-probe-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
