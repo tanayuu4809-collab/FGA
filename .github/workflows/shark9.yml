@@ -1,12 +1,12 @@
 name: SHARK 9 FGA build
 on:
   push:
-    branches: [shark9-split-screen]
+    branches: [shark9-stable-fast]
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: shark9-fga
+  group: shark9-fga-stable-fast
   cancel-in-progress: true
 jobs:
   build:
@@ -37,15 +37,15 @@ jobs:
       - name: Build APK
         run: |
           ./gradlew --no-daemon :app:assembleCi
-          cp app/build/outputs/apk/ci/app-ci.apk FGA-SHARK9.apk
+          cp app/build/outputs/apk/ci/app-ci.apk FGA-SHARK9-STABLE.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: FGA-SHARK9
-          path: FGA-SHARK9.apk
+          name: FGA-SHARK9-STABLE
+          path: FGA-SHARK9-STABLE.apk
           if-no-files-found: error
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="shark9-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" FGA-SHARK9.apk --target "$GITHUB_SHA" --title "FGA SHARK9 $tag" --notes "Experimental split-screen capture; focus required. No recording. Device testing pending." --prerelease
+          tag="shark9-stable-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" FGA-SHARK9-STABLE.apk --target "$GITHUB_SHA" --title "FGA SHARK9 stable $tag" --notes "Split-screen; compact Suzune overlay; verified party screen after support selection. Focus required. Device testing pending." --prerelease
