@@ -52,17 +52,20 @@ class SupportScreenRefresher @Inject constructor(
     }
 
     private fun waitTillListLoads() {
+        val deadline = TimeSource.Monotonic.markNow() + 30.seconds
         try {
-            while (true) {
+            while (deadline.hasNotPassedNow()) {
                 when {
                     connectionRetry.needsToRetry() -> connectionRetry.retry()
-                    // wait for dialogs to close
-                    screen.isAnyDialogOpen() -> screen.delay(1.seconds)
+                    // Confirm list readiness first. On SHARK split-screen the
+                    // old "no dialog" icon may be scaled away while two real
+                    // support rows are already visible.
                     screen.isListLoaded() -> return
+                    screen.isAnyDialogOpen() -> screen.delay(1.seconds)
                 }
-
                 screen.delay(100.milliseconds)
             }
+            error("SHARK: support list was not confirmed within 30 seconds")
         } finally {
             updateLastSupportRefreshTimestamp()
         }
