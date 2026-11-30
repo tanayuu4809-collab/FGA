@@ -4,6 +4,8 @@ on:
     branches: [shark9-stable-fast]
     paths-ignore:
       - '.ci/shark9-hybrid-build.txt'
+  pull_request:
+    branches: [shark9-stable-fast]
   workflow_dispatch:
 permissions:
   contents: write
@@ -46,6 +48,7 @@ jobs:
           path: FGA-SHARK9-STABLE.apk
           if-no-files-found: error
       - name: Publish
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,7 +56,7 @@ jobs:
           gh release create "$tag" FGA-SHARK9-STABLE.apk --target "$GITHUB_SHA" --title "FGA SHARK9 Hybrid $tag" --notes "Hybrid test: preserves working SHARK support/quest flow; aligns recognition crop with FGA 16:9 game area and removes invalid card-region hack. Device testing pending." --prerelease
 
       - name: Record build result
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           mkdir -p .ci
