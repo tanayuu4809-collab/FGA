@@ -90,6 +90,10 @@ class Locations @Inject constructor(
     }.xFromCenter()
 
     val selectedPartyRegion = Region(-370, 62, 740, 72).xFromCenter()
+    // Scaled by the original FGA fullscreen transforms (not SHARK window cropping).
+    val partyHeaderRecoveryRegion = Region(-390, 25, 820, 210).xFromCenter()
+    val storyNextRecoveryRegion = Region(-540, -230, 500, 200).xFromRight().yFromBottom()
+    val storyCloseRecoveryRegion = Region(-850, 680, 1700, 650).xFromCenter()
     
     val partySelectionArray: List<Location> = (0..14).map {
         // Party 8 is on the center
