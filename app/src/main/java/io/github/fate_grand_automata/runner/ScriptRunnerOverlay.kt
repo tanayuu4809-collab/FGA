@@ -161,6 +161,15 @@ class ScriptRunnerOverlay @Inject constructor(
 
             ScriptRunnerUIAction.Start -> {
                 if (scriptManager.scriptState is ScriptState.Stopped) {
+                    if (!io.github.fate_grand_automata.accessibility.SharkWindow.begin()) {
+                        android.widget.Toast.makeText(
+                            service,
+                            "FGOの分割画面を確認できません",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        return
+                    }
+
                     screenshotServiceHolder.screenshotService?.let {
                         scriptManager.startScript(service, it, scriptComponentBuilder)
                     }
@@ -171,6 +180,7 @@ class ScriptRunnerOverlay @Inject constructor(
                 if (scriptManager.scriptState is ScriptState.Started) {
                     scriptManager.stopScript()
                 }
+                io.github.fate_grand_automata.accessibility.SharkWindow.clear()
             }
 
             is ScriptRunnerUIAction.Status -> {
