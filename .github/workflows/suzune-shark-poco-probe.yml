@@ -1,12 +1,16 @@
 name: Suzune SHARK POCO baseline probe
 on:
+  push:
+    branches: [shark9-poco-baseline-v0928]
+    paths-ignore:
+      - '.ci/shark-poco-probe-status.txt'
   pull_request:
     branches: [master]
     paths:
       - 'fga-split/**'
       - '.ci/**'
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -41,3 +45,28 @@ jobs:
         with:
           name: SuzuneFGASplit-v0.9.28-probe
           path: SuzuneFGASplit-v0.9.28-probe.apk
+
+      - name: Record push-build status
+        if: always() && github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          mkdir -p .ci
+          if [ "${{ job.status }}" = "success" ]; then
+            status=success
+          else
+            status=failed
+          fi
+          cat > .ci/shark-poco-probe-status.txt <<EOF
+          status=${status}
+          run_id=${GITHUB_RUN_ID}
+          run_number=${GITHUB_RUN_NUMBER}
+          run_attempt=${GITHUB_RUN_ATTEMPT}
+          commit=${GITHUB_SHA}
+          artifact=SuzuneFGASplit-v0.9.28-probe
+          apk=SuzuneFGASplit-v0.9.28-probe.apk
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ci/shark-poco-probe-status.txt
+          git commit -m "Record SHARK POCO probe build [skip ci]" || true
+          git push origin HEAD:shark9-poco-baseline-v0928 || true
