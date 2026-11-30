@@ -145,6 +145,16 @@ class ScriptManager @Inject constructor(
     }
 
     private fun onScriptExit(e: Exception) = scope.launch {
+        // Do this BEFORE clearing the script state. The UI's Play icon alone
+        // does not explain why the script stopped or whether a tap was sent.
+        val exitReason = when (e) {
+            is AutoBattle.ExitException -> "Battle:${e.reason.javaClass.simpleName}"
+            is SupportImageMaker.ExitException -> "ImageMaker:${e.reason.javaClass.simpleName}"
+            else -> e.javaClass.simpleName
+        }
+        io.github.fate_grand_automata.util.SharkDiagnostics.write(
+            "Script EXIT: $exitReason message=${e.message?.take(180)}; trace=${io.github.fate_grand_automata.scripts.SharkRecognition.trace()}"
+        )
         uiStateHolder.uiState = ScriptRunnerUIState.Idle
         uiStateHolder.isPlayButtonEnabled = false
         imageLoader.clearSupportCache()
@@ -467,12 +477,21 @@ class ScriptManager @Inject constructor(
             val resp = scriptPicker(context, detectedMode, skillUpgradeState)
 
             uiStateHolder.isPlayButtonEnabled = true
+            io.github.fate_grand_automata.util.SharkDiagnostics.write(
+                "Launcher response=${resp.javaClass.simpleName}; detectedMode=$detectedMode"
+            )
             launcherResponseHandler.handle(resp)
             if (resp is ScriptLauncherResponse.Skill) {
                 skillUpgradeState.targetLevels = resp.targetLevels
             }
 
             if (resp !is ScriptLauncherResponse.Cancel) {
+                if (resp is ScriptLauncherResponse.Battle) {
+                    val s = preferences.selectedBattleConfig.support
+                    io.github.fate_grand_automata.util.SharkDiagnostics.write(
+                        "Selected config=${preferences.selectedBattleConfig.name}; supportMode=${s.selectionMode}; preferredServants=${s.preferredServants.size}; preferredCEs=${s.preferredCEs.size}; friendsOnly=${s.friendsOnly}"
+                    )
+                }
                 delay(500.milliseconds)
                 runEntryPoint(
                     screenshotService = screenshotService,
@@ -520,6 +539,9 @@ class ScriptManager @Inject constructor(
             scriptExitListener = { onScriptExit(it) }
         }
 
+        io.github.fate_grand_automata.util.SharkDiagnostics.write(
+            "Script ENTRY: ${entryPoint.javaClass.simpleName}"
+        )
         scriptState = ScriptState.Started(entryPoint, recording)
         uiStateHolder.uiState = ScriptRunnerUIState.Running
 
