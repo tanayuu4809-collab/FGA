@@ -46,7 +46,7 @@ internal object SharkWindow {
     fun begin(): Boolean {
         io.github.fate_grand_automata.scripts.SharkRecognition.reset()
         val target = read()
-        current = target?.takeIf { it.focused }
+        current = target
         SharkDiagnostics.write("Start: $current")
         Timber.i("SHARK start: %s", current)
         return current != null
@@ -62,8 +62,8 @@ internal object SharkWindow {
 
     fun requirePoint(point: Location) {
         val r = current?.region ?: error("FGO window not selected")
-        check(valid(true) && point.x >= r.x && point.x < r.right && point.y >= r.y && point.y < r.bottom) {
-            "FGO window moved or lost focus; stop and restart"
+        check(valid(false) && point.x >= r.x && point.x < r.right && point.y >= r.y && point.y < r.bottom) {
+            "FGO window moved or target point outside FGO; stop and restart"
         }
         SharkDiagnostics.write("Tap requested: $point inside $r")
         Timber.d("SHARK tap %s inside %s", point, r)
