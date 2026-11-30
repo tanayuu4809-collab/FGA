@@ -1,26 +1,27 @@
 package io.github.fate_grand_automata.scripts
 
+import io.github.lib_automata.Location
 import io.github.lib_automata.Size
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * SHARK 9 split-screen support picker detection.
+ * SHARK 9's split viewport changes the displayed support-row sizes.
+ * Rather than guessing a hardcoded row coordinate, locate the repeated
+ * blue "support setup" buttons inside the FGO screenshot. The uppermost
+ * verified button gives the Y position of the first selectable support row.
  *
- * The stock FGA support-row template is too large for the cropped game window.
- * Keep this fallback in the scripts module so both initial AutoDetect and the
- * actual running battle loop use exactly the same screen predicate.
- *
- * Call this outside of another useSameSnapIn block: it needs a fresh color frame.
+ * All returned coordinates are FGA script coordinates; the existing
+ * Transformer converts them to physical screen coordinates for gestures.
  */
-fun IFgoAutomataApi.sharkSupportPickerVisible(): Boolean = useColor {
+fun IFgoAutomataApi.sharkFirstSupportTapTarget(): Location? = useColor {
     useSameSnapIn {
         val area = locations.scriptArea
         val third = area.width / 3
         val rightThird = area.copy(x = area.right - third, width = third)
         val original = images[Images.SupportConfirmSetupButton]
 
-        for (ratio in doubleArrayOf(0.80, 0.85, 0.75, 0.90)) {
+        for (ratio in doubleArrayOf(0.80, 0.85, 0.75, 0.90, 1.0)) {
             val width = (original.width * ratio).roundToInt().coerceAtLeast(1)
             val height = (original.height * ratio).roundToInt().coerceAtLeast(1)
             val scaled = original.resize(Size(width, height))
@@ -30,19 +31,28 @@ fun IFgoAutomataApi.sharkSupportPickerVisible(): Boolean = useColor {
                 scaled.close()
             }
 
-            // Two distinct buttons in separate rows: do not accept a lone
-            // similarly colored game element as a support screen.
-            for (i in matches.indices) {
-                for (j in i + 1 until matches.size) {
-                    val first = matches[i].region.center
-                    val second = matches[j].region.center
-                    if (abs(first.x - second.x) <= width &&
-                        abs(first.y - second.y) >= height * 2) {
-                        return@useSameSnapIn true
+            val rows = matches.map { it.region.center }.sortedBy { it.y }
+            for (i in rows.indices) {
+                for (j in i + 1 until rows.size) {
+                    val first = rows[i]
+                    val second = rows[j]
+                    // Require two separately positioned support rows, then
+                    // tap the TOP row's middle (not its setup/details button).
+                    val aligned = abs(first.x - second.x) <= width
+                    val distinctRows = second.y - first.y >= height * 2
+                    val withinTop = first.y in
+                        (area.y + area.height / 10)..(area.y + area.height * 2 / 3)
+                    val withinViewport = second.y < area.bottom
+                    if (aligned && distinctRows && withinTop && withinViewport) {
+                        return@useSameSnapIn Location(area.center.x, first.y)
                     }
                 }
             }
         }
-        false
+        null
     }
 }
+
+/** Identical detection for the launcher, farming loop and tapping. */
+fun IFgoAutomataApi.sharkSupportPickerVisible(): Boolean =
+    sharkFirstSupportTapTarget() != null
