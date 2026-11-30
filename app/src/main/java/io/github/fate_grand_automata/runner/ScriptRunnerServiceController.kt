@@ -87,7 +87,9 @@ class ScriptRunnerServiceController @Inject constructor(
             }
         }
 
-        val willAskForToken = prefs.wantsMediaProjectionToken && !hasMediaProjectionToken
+        // SHARK uses AccessibilityService.takeScreenshot, so MediaProjection
+        // consent is intentionally bypassed.
+        val willAskForToken = false
 
         if (!willAskForToken) {
             if (shouldDisplayPlayButton()) {
@@ -124,8 +126,8 @@ class ScriptRunnerServiceController @Inject constructor(
 
         Timber.v(if (isLandscape) "LANDSCAPE" else "PORTRAIT")
 
-        // Hide overlay in Portrait orientation (unless Surface Duo)
-        return isLandscape || prefsCore.gameAreaMode.get() == GameAreaMode.Duo
+        // SHARK 9 runs FGO in a portrait split pane, so keep the runner visible.
+        return true
     }
 
     fun onNewMediaProjectionToken() {
