@@ -90,6 +90,17 @@ class Locations @Inject constructor(
     }.xFromCenter()
 
     val selectedPartyRegion = Region(-370, 62, 740, 72).xFromCenter()
+
+    // Fullscreen-only fallback checks. These rectangles are in original FGA
+    // script coordinates and do not alter the capture/gesture transforms.
+    // Party confirmation: LIMITED is optional, SelectedParty remains primary.
+    val partyHeaderRecoveryRegion = Region(-390, 25, 820, 210).xFromCenter()
+    // The NEXT label normally occupies the far bottom-right of story UI.
+    val storyNextRecoveryRegion = Region(-540, -230, 500, 200)
+        .xFromRight().yFromBottom()
+    // Search a bottom-center dialog area for an actual Close template;
+    // always click the template's matched center, not the search center.
+    val storyCloseRecoveryRegion = Region(-850, 680, 1700, 650).xFromCenter()
     
     val partySelectionArray: List<Location> = (0..14).map {
         // Party 8 is on the center
