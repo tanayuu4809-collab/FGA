@@ -1,6 +1,8 @@
 package io.github.fate_grand_automata.util
 
 import android.content.Context
+import android.content.ClipData
+import androidx.core.content.FileProvider
 import android.content.Intent
 import android.os.Build
 import java.io.File
@@ -39,12 +41,45 @@ internal object SharkDiagnostics {
         }
     }
 
+    /**
+     * Export a real UTF-8 .txt attachment, not an ACTION_SEND text snippet.
+     * The receiver (including ChatGPT) can attach/open the file directly.
+     */
     fun share(context: Context) {
         init(context)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, read(context))
+        try {
+            val directory = File(context.cacheDir, "diagnostics")
+            check(directory.isDirectory || directory.mkdirs()) {
+                "診断ログ用フォルダを作成できません"
+            }
+            val time = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
+            val txt = File(directory, "FGA-SHARK9-diagnostic-$time.txt")
+            txt.writeText(read(context), Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.updater",
+                txt
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri("FGA SHARK9 diagnostic", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is android.app.Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            val chooser = Intent.createChooser(intent, "診断TXTを共有")
+            if (context !is android.app.Activity) {
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        } catch (e: Exception) {
+            android.util.Log.e("SHARK diagnostics", "Failed to export TXT", e)
+            android.widget.Toast.makeText(
+                context, "診断TXTを共有できません: ${e.message}",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
         }
-        context.startActivity(Intent.createChooser(intent, "SHARK診断ログ"))
     }
 }
