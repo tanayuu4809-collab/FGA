@@ -23,6 +23,7 @@ import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Match
+import io.github.lib_automata.Location
 import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -93,6 +94,13 @@ class AutoBattle @Inject constructor(
     private var canScreenshotBondCE = false
 
     private var isQuestClose = false
+
+    // Only check recovery buttons after ALL stock FGA screen detectors have failed.
+    // Two matching screenshots are required to prevent a random OCR/template tap.
+    private var unknownScreenPolls = 0
+    private var recoveryCandidate: String? = null
+    private var recoveryConfirmations = 0
+    private var lastRecoveryTapNanos = 0L
 
     override fun script(): Nothing {
         try {
@@ -214,20 +222,111 @@ class AutoBattle @Inject constructor(
                 screens.entries.withIndex().firstOrNull { it.value.key.invoke() }
             }
             if (match != null) {
+                unknownScreenPolls = 0
+                recoveryCandidate = null
+                recoveryConfirmations = 0
                 io.github.fate_grand_automata.scripts.SharkRecognition.screen(screenNames.getOrNull(match.index))
                 match.value.value.invoke()
             } else if (sharkSupportPickerVisible()) {
                 // The initial launcher can recognize SHARK's reduced support
                 // buttons, but the stock in-battle validator cannot. Apply
                 // the SAME predicate while the farm loop is running.
-                io.github.fate_grand_automata.scripts.SharkRecognition.screen("サポート選択（分割補正）")
+                unknownScreenPolls = 0
+                recoveryCandidate = null
+                recoveryConfirmations = 0
+                io.github.fate_grand_automata.scripts.SharkRecognition.screen("サポート選択（補助判定）")
                 support()
             } else {
-                io.github.fate_grand_automata.scripts.SharkRecognition.screen(null)
+                // Instant-battle MODs may skip the normal attack/idle screen.
+                // Original result/bond/drop handlers above have precedence.
+                recoverUnrecognizedScreen()
             }
 
             0.5.seconds.wait()
         }
+    }
+
+    private data class RecoveryTarget(val kind: String, val point: Location)
+
+    /**
+     * Last-resort recovery ONLY after all stock screen validators failed.
+     * A recognized CLOSE template or an English NEXT label must be stable.
+     */
+    private fun recoverUnrecognizedScreen() {
+        unknownScreenPolls++
+        if (unknownScreenPolls % 3 != 0) {
+            io.github.fate_grand_automata.scripts.SharkRecognition.screen(null)
+            return
+        }
+
+        val target = useSameSnapIn {
+            val close = locations.storyCloseRecoveryRegion.find(images[Images.Close], similarity = 0.92)
+            if (close != null) {
+                RecoveryTarget("CLOSE", close.region.center)
+            } else {
+                // Detect NEXT from the actual capture, not a chat screenshot.
+                val label = runCatching {
+                    locations.storyNextRecoveryRegion.detectText(upscale = true)
+                }.getOrDefault("")
+                if (Regex("""\bNEXT\b""", RegexOption.IGNORE_CASE).containsMatchIn(label)) {
+                    RecoveryTarget("NEXT", locations.storyNextRecoveryRegion.center)
+                } else null
+            }
+        }
+
+        if (target == null) {
+            recoveryCandidate = null
+            recoveryConfirmations = 0
+            if (unknownScreenPolls % 30 == 0) {
+                io.github.fate_grand_automata.scripts.SharkRecognition.screen("未判定: " + unknownScreenPolls / 2 + "秒")
+            } else {
+                io.github.fate_grand_automata.scripts.SharkRecognition.screen(null)
+            }
+            return
+        }
+
+        recoveryConfirmations = if (target.kind == recoveryCandidate) recoveryConfirmations + 1 else 1
+        recoveryCandidate = target.kind
+        io.github.fate_grand_automata.scripts.SharkRecognition.screen("復帰候補: " + target.kind + " " + recoveryConfirmations + "/2")
+        if (recoveryConfirmations < 2) return
+
+        val now = System.nanoTime()
+        if (now - lastRecoveryTapNanos < 2_500_000_000L) return
+
+        io.github.fate_grand_automata.scripts.SharkRecognition.screen("復帰タップ: " + target.kind)
+        target.point.click()
+        lastRecoveryTapNanos = System.nanoTime()
+        recoveryCandidate = null
+        recoveryConfirmations = 0
+        unknownScreenPolls = 0
+    }
+
+    /**
+     * A party marker is standard; LIMITED OCR is an optional event-specific hint.
+     * Do not require the word LIMITED for ordinary party setups.
+     */
+    private fun partyScreenVisible(): Boolean {
+        if (isInSupport()) return false
+        if (locations.selectedPartyRegion.exists(images[Images.SelectedParty], similarity = 0.72)) return true
+        val header = runCatching {
+            locations.partyHeaderRecoveryRegion.detectText(upscale = true)
+        }.getOrDefault("")
+        return Regex("""L[1I]M[1I]TED""", RegexOption.IGNORE_CASE).containsMatchIn(header)
+    }
+
+    private fun awaitPartyScreen() {
+        var successiveMatches = 0
+        repeat(16) {
+            val visible = useSameSnapIn { partyScreenVisible() }
+            successiveMatches = if (visible) successiveMatches + 1 else 0
+            if (successiveMatches >= 2) {
+                io.github.fate_grand_automata.scripts.SharkRecognition.screen("パーティ編成を確認")
+                return
+            }
+            0.6.seconds.wait()
+        }
+        io.github.fate_grand_automata.scripts.SharkRecognition.screen("パーティ編成未検出")
+        error("SHARK full screen: party screen not detected (SelectedParty/LIMITED); no blind battle-start tap")
     }
 
     /**
@@ -447,11 +546,8 @@ class AutoBattle @Inject constructor(
         support.selectSupport()
 
         if (!isContinuing) {
-            // SupportSelectionLoop already waits for the support screen to disappear.
-            // Keep the normal FGA progression here. SHARK-specific coordinate
-            // adaptation belongs in the capture/gesture layer, not in game-state
-            // detection: requiring SelectedParty caused valid party screens to abort.
-            0.8.seconds.wait()
+            // Only allow battle-start when actual party screen evidence is present.
+            awaitPartyScreen()
             startQuest()
             0.5.seconds.wait()
         }
@@ -500,10 +596,10 @@ class AutoBattle @Inject constructor(
      * 2. A boost item is selected if [IPreferences.boostItemSelectionMode] is set (needed in some events)
      * 3. The story is skipped if [IPreferences.storySkip] is activated
      */
-    private
-
-    fun startQuest() {
+    private fun startQuest() {
         partySelection.selectParty()
+        // The selection animation may temporarily hide the party marker.
+        awaitPartyScreen()
 
         locations.menuStartQuestClick.click()
 
