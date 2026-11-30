@@ -1,7 +1,7 @@
 status=failed
-run_id=46404223587
-run_number=2
+run_id=46404492960
+run_number=4
 run_attempt=1
-commit=b4178da0132aaf8689e3f6c25b50e7c4cdbf06f7
+commit=1637213d359310bf809331fb04fa212f06ed77bc
 artifact=SuzuneFGASplit-v0.9.28-probe
 apk=SuzuneFGASplit-v0.9.28-probe.apk
