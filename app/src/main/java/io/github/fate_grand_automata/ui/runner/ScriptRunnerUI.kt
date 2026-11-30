@@ -220,7 +220,7 @@ private fun SharkIndicator(active: Boolean, modifier: Modifier = Modifier) {
                 !active -> { label = "FGO検出・待機"; tint = Color(0xFF8B929D) }
                 snap.failed -> { label = "画像取得失敗"; tint = Color(0xFFEF7373) }
                 !fresh -> { label = "画像取得待ち"; tint = Color(0xFFF0B85C) }
-                identified && snap.screen != null -> { label = snap.screen; tint = Color(0xFF74DA9A) }
+                identified && snap.screen != null -> { label = snap.screen ?: "判定待ち"; tint = Color(0xFF74DA9A) }
                 else -> { label = "画像OK・判定待ち"; tint = Color(0xFF80BFFF) }
             }
             delay(500)
