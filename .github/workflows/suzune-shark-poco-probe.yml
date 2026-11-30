@@ -68,3 +68,5 @@ jobs:
           git add .ci/shark-poco-probe-status.txt
           git commit -m "Record SHARK POCO probe build [skip ci]" || true
           git push origin HEAD:shark9-poco-baseline-v0928 || true
+
+# companion-files-ready
