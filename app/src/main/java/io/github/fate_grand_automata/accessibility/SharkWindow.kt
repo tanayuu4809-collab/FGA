@@ -26,7 +26,8 @@ internal object SharkWindow {
                 val root = window.root ?: continue
                 val pkg = root.packageName?.toString()
                 root.recycle()
-                val server = pkg?.let { GameServers.fromPackageName(it) } ?: continue
+                if (pkg.isNullOrBlank()) continue
+                val server = GameServers.fromPackageName(pkg) ?: continue
                 if (result != null) return null
                 val rect = Rect()
                 window.getBoundsInScreen(rect)
@@ -64,6 +65,7 @@ internal object SharkWindow {
             actual.region == expected.region &&
             (!focus || actual.focused)
         if (ok && actual!!.id != expected.id) {
+            current = actual
             SharkDiagnostics.write("FGO window ID rebound: ${expected.id} -> ${actual.id}; package and bounds unchanged")
         }
         if (!ok) SharkDiagnostics.write("Window changed: expected=$expected actual=$actual focusRequired=$focus")
