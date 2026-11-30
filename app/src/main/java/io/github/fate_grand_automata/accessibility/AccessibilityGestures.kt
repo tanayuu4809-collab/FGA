@@ -141,7 +141,16 @@ class AccessibilityGestures @Inject constructor(
 
         repeat(times) {
             SharkWindow.requirePoint(location)
-            check(performGesture(stroke)) { "Android rejected or cancelled tap" }
+            val focusBefore = SharkWindow.preview()?.focused
+            io.github.fate_grand_automata.util.SharkDiagnostics.write(
+                "Click attempt: point=$location, targetFocused=$focusBefore"
+            )
+            val completed = performGesture(stroke)
+            val focusAfter = SharkWindow.preview()?.focused
+            io.github.fate_grand_automata.util.SharkDiagnostics.write(
+                "Click result: point=$location, androidGestureCompleted=$completed, targetFocusedAfter=$focusAfter"
+            )
+            check(completed) { "Android rejected or cancelled tap" }
         }
 
         wait(gesturePrefs.clickWaitTime)
@@ -154,7 +163,7 @@ class AccessibilityGestures @Inject constructor(
 
         val callback = object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) {
-                io.github.fate_grand_automata.util.SharkDiagnostics.write("Gesture completed")
+                io.github.fate_grand_automata.util.SharkDiagnostics.write("Gesture completed by Android (game response unconfirmed)")
                 if (it.isActive) it.resume(true)
             }
 
