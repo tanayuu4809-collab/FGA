@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.entrypoints
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptNotify
+import io.github.fate_grand_automata.scripts.sharkSupportPickerVisible
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
@@ -212,8 +213,18 @@ class AutoBattle @Inject constructor(
             val match = useSameSnapIn {
                 screens.entries.withIndex().firstOrNull { it.value.key.invoke() }
             }
-            io.github.fate_grand_automata.scripts.SharkRecognition.screen(match?.let { screenNames.getOrNull(it.index) })
-            match?.value?.value?.invoke()
+            if (match != null) {
+                io.github.fate_grand_automata.scripts.SharkRecognition.screen(screenNames.getOrNull(match.index))
+                match.value.value.invoke()
+            } else if (sharkSupportPickerVisible()) {
+                // The initial launcher can recognize SHARK's reduced support
+                // buttons, but the stock in-battle validator cannot. Apply
+                // the SAME predicate while the farm loop is running.
+                io.github.fate_grand_automata.scripts.SharkRecognition.screen("サポート選択（分割補正）")
+                support()
+            } else {
+                io.github.fate_grand_automata.scripts.SharkRecognition.screen(null)
+            }
 
             0.5.seconds.wait()
         }
