@@ -436,14 +436,36 @@ class AutoBattle @Inject constructor(
         support.selectSupport()
 
         if (!isContinuing) {
-            4.seconds.wait()
+            // SupportSelectionLoop already waits until the support screen has
+            // vanished. Do not blindly wait another four seconds, and do not
+            // tap the quest button until the party screen is actually visible.
+            waitForPartyScreen()
             startQuest()
 
-            // Wait timer till battle starts.
-            // Uses less battery to wait than to search for images for a few seconds.
-            // Adjust according to device.
-            5.seconds.wait()
+            // The normal screen-validator loop handles combat/story once ready.
+            // Avoid a five-second sleep that made successful selection feel stuck.
+            0.5.seconds.wait()
         }
+    }
+
+    /**
+     * Split-screen on SHARK 9 sometimes reports the support transition before
+     * the next UI has finished drawing. A blind StartQuest click in that period
+     * can land on a servant card / navigation button instead.
+     *
+     * Reuse the selected-party marker that FGA already uses when switching
+     * parties. If it never appears, stop instead of clicking unknown pixels.
+     */
+    private fun waitForPartyScreen() {
+        repeat(18) {
+            if (locations.selectedPartyRegion.exists(
+                    images[Images.SelectedParty], similarity = 0.73
+                )
+            ) return
+
+            0.35.seconds.wait()
+        }
+        error("SHARK: party screen not detected after support selection; no blind tap sent")
     }
 
     /**
