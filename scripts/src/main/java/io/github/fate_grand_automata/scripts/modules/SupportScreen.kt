@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.sharkSupportPickerVisible
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.lib_automata.Swiper
 import io.github.lib_automata.dagger.ScriptScope
@@ -63,6 +64,11 @@ class RealSupportScreen @Inject constructor(
             similarity = Support.supportRegionToolSimilarity
         ) || images[Images.Guest] in locations.support.friendRegion
 
-    override fun isListLoaded() =
-        useSameSnapIn { noSupportsPresent() || someSupportsPresent() }
+    override fun isListLoaded(): Boolean {
+        // The original templates are correct for full-screen; SHARK's reduced
+        // buttons need a separate fresh color snapshot. Never attempt color
+        // matching against the cached grayscale snapshot above.
+        if (useSameSnapIn { noSupportsPresent() || someSupportsPresent() }) return true
+        return sharkSupportPickerVisible()
+    }
 }
