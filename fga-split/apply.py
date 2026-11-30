@@ -1924,7 +1924,7 @@ print("v0.9.3 support recognition image manager applied.")
 # Keep the existing Button hit areas, state machine, listeners and diagnostic text.
 asset = root / "app/src/main/res/drawable-nodpi/suzune_control_strip.jpg"
 asset.parent.mkdir(parents=True, exist_ok=True)
-asset.write_bytes((Path(__file__).resolve().parent / "suzune_control_strip.jpg").read_bytes())
+asset.write_bytes(base64.b64decode((Path(__file__).resolve().parent / "suzune_control_strip.jpg.b64").read_text().strip(), validate=True))
 replace(prefs+"PrefsCore.kt", '    val storySkip = maker.bool("story_skip")', '''    val suzuneCharacterControls = maker.bool("suzune_character_controls", true)
     val storySkip = maker.bool("story_skip")''')
 replace(app+"ui/more/AdvancedGroup.kt", """    item {
