@@ -1,9 +1,5 @@
 name: Suzune SHARK POCO baseline probe
 on:
-  push:
-    branches: [shark9-poco-baseline-v0928]
-    paths-ignore:
-      - '.ci/shark-poco-probe-status.txt'
   pull_request:
     branches: [master]
     paths:
