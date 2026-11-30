@@ -83,31 +83,23 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
         val bitmap = requestBitmap()
         try {
             if (!SharkWindow.valid(false) || region.right > bitmap.width || region.bottom > bitmap.height) fail("window bounds outside bitmap or changed: $region bitmap=${bitmap.width}x${bitmap.height}")
-
-            // IMPORTANT: gestures are already transformed through FgoGameAreaManager,
-            // which removes 16:9 borders from a narrow split pane. Recognition must use
-            // that exact same game rectangle. Cropping the whole 720x477 window and then
-            // scaling it to 1280x848 made image recognition disagree with tap coordinates.
-            val gameAreaManager = FgoGameAreaManager(region.size) { region.location }
-            val content = gameAreaManager.gameArea
-            if (content.x < region.x || content.y < region.y ||
-                content.right > region.right || content.bottom > region.bottom
-            ) fail("game area outside selected window: window=$region content=$content")
-
-            val scale = RealScale(gameAreaManager).screenToImage ?: 1.0
-            val w = (content.width * scale).roundToInt()
-            val h = (content.height * scale).roundToInt()
+            val scale = RealScale(FgoGameAreaManager(region.size) { region.location }).screenToImage ?: 1.0
+            // Matchers use FGO-local image coordinates. Normalize the selected FGO window
+            // at the capture boundary instead of preserving display/split-screen offsets.
+            val w = (region.width * scale).roundToInt()
+            val h = (region.height * scale).roundToInt()
             if (w !in 1..8192 || h !in 1..8192 || w.toLong() * h > 12000000L) fail("scaled frame exceeds limit: ${w}x${h}")
-
             Utils.bitmapToMat(bitmap, rgba)
-            val rect = Rect(content.x, content.y, content.width, content.height)
+            // Crop first: every downstream template/region now sees the same FGO-local
+            // coordinate frame regardless of split-screen placement on the physical display.
+            val rect = Rect(region.x, region.y, region.width, region.height)
             rgba.submat(rect).use { source ->
                 Imgproc.resize(source, scaled, Size(w.toDouble(), h.toDouble()), 0.0, 0.0,
                     if (scale > 1.0) Imgproc.INTER_CUBIC else Imgproc.INTER_AREA)
             }
             Imgproc.cvtColor(scaled, output, if (colorManager.isColor) Imgproc.COLOR_RGBA2BGR else Imgproc.COLOR_RGBA2GRAY)
-            Timber.d("SHARK capture %dx%d window=%s content=%s scale=%.3f output=%dx%d", bitmap.width, bitmap.height, region, content, scale, w, h)
-            SharkDiagnostics.write("Capture: ${bitmap.width}x${bitmap.height} window=$region content=$content scale=$scale output=${w}x${h}")
+            Timber.d("SHARK capture %dx%d region=%s scale=%.3f output=%dx%d", bitmap.width, bitmap.height, region, scale, w, h)
+            SharkDiagnostics.write("Capture: ${bitmap.width}x${bitmap.height} region=$region scale=$scale output=${w}x${h}")
             io.github.fate_grand_automata.scripts.SharkRecognition.captured()
             return pattern
         } finally {
