@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.entrypoints
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.SharkRecognition
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.modules.AutoSkillSetup
 import io.github.fate_grand_automata.scripts.modules.EnhancementScreen
@@ -16,6 +17,7 @@ class AutoDetect @Inject constructor(
 ) : IFgoAutomataApi by api {
     fun get(): ScriptModeEnum {
         val mode = useSameSnapIn { detectMode() }
+        SharkRecognition.screen(mode.name)
 
         if (mode == ScriptModeEnum.Skill) {
             autoSkillSetup.readSkillScreen()
@@ -41,7 +43,12 @@ class AutoDetect @Inject constructor(
             listOf(images[Images.GoldXP], images[Images.SilverXP], images[Images.Gold5StarXP]) in emberSearchRegion ->
                 ScriptModeEnum.PresentBox
 
-            locations.support.confirmSetupButtonRegion.exists(images[Images.SupportConfirmSetupButton], similarity = 0.75) ->
+            // SHARK 9 split-screen: the window crop can include system insets.
+            // Search the expected right-hand strip first; fall back to the full
+            // FGO script area so a shifted support button still selects the
+            // native Support Image Maker flow instead of generic Battle.
+            (locations.support.confirmSetupButtonRegion.exists(images[Images.SupportConfirmSetupButton], similarity = 0.75) ||
+                    locations.scriptArea.exists(images[Images.SupportConfirmSetupButton], similarity = 0.70)) ->
                 ScriptModeEnum.SupportImageMaker
 
             enhancementScreen.isSkillEnhancementMenu() ->
