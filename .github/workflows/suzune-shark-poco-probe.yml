@@ -1,0 +1,72 @@
+name: Suzune SHARK POCO baseline probe
+on:
+  push:
+    branches: [shark9-poco-pinned-v0928]
+    paths-ignore:
+      - '.ci/shark-poco-probe-status.txt'
+permissions:
+  contents: write
+concurrency:
+  group: shark-poco-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          if [ ! -f "$sdk/platforms/android-37.1/android.jar" ]; then
+            sdkmanager --sdk_root="$sdk" 'platforms;android-37.1'
+          fi
+      - name: Apply POCO-derived split patch
+        run: python3 fga-split/apply.py .
+      - name: Compile and test
+        env:
+          FGA_VERSION_CODE: ${{ github.run_number }}
+          FGA_VERSION_NAME: 0.9.28-shark-poco-probe
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' :scripts:test :app:assembleCi
+          cp app/build/outputs/apk/ci/app-ci.apk SuzuneFGASplit-v0.9.28-probe.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SuzuneFGASplit-v0.9.28-probe
+          path: SuzuneFGASplit-v0.9.28-probe.apk
+
+      - name: Record push-build status
+        if: always() && github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          mkdir -p .ci
+          if [ "${{ job.status }}" = "success" ]; then
+            status=success
+          else
+            status=failed
+          fi
+          cat > .ci/shark-poco-probe-status.txt <<EOF
+          status=${status}
+          run_id=${GITHUB_RUN_ID}
+          run_number=${GITHUB_RUN_NUMBER}
+          run_attempt=${GITHUB_RUN_ATTEMPT}
+          commit=${GITHUB_SHA}
+          artifact=SuzuneFGASplit-v0.9.28-probe
+          apk=SuzuneFGASplit-v0.9.28-probe.apk
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ci/shark-poco-probe-status.txt
+          git commit -m "Record SHARK POCO probe build [skip ci]" || true
+          git push origin HEAD:shark9-poco-pinned-v0928 || true
+
+# companion-files-ready
