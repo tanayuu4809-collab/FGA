@@ -1,10 +1,9 @@
 name: Suzune SHARK POCO baseline probe
 on:
-  pull_request:
-    branches: [master]
-    paths:
-      - 'fga-split/**'
-      - '.ci/**'
+  push:
+    branches: [shark9-poco-baseline-v0928]
+    paths-ignore:
+      - '.ci/shark-poco-probe-status.txt'
 permissions:
   contents: write
 concurrency:
