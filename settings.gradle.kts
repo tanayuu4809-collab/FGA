@@ -16,9 +16,8 @@ pluginManagement {
     }
 }
 
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
+// CI uses the JDK 21 supplied by actions/setup-java.
+// The optional Foojay resolver was failing before compilation.
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
