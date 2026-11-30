@@ -1,0 +1,43 @@
+name: Suzune SHARK POCO baseline probe
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'fga-split/**'
+      - '.ci/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          if [ ! -f "$sdk/platforms/android-37.1/android.jar" ]; then
+            sdkmanager --sdk_root="$sdk" 'platforms;android-37.1'
+          fi
+      - name: Apply POCO-derived split patch
+        run: python3 fga-split/apply.py .
+      - name: Compile and test
+        env:
+          FGA_VERSION_CODE: ${{ github.run_number }}
+          FGA_VERSION_NAME: 0.9.28-shark-poco-probe
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' :scripts:test :app:assembleCi
+          cp app/build/outputs/apk/ci/app-ci.apk SuzuneFGASplit-v0.9.28-probe.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SuzuneFGASplit-v0.9.28-probe
+          path: SuzuneFGASplit-v0.9.28-probe.apk
