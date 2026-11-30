@@ -24,7 +24,10 @@ class AndroidImpl @Inject constructor(
     private val highlightManager: HighlightManager,
     @param:ServiceCoroutineScope private val scope: CoroutineScope
 ) : PlatformImpl {
-    override val windowRegion get() = cutoutManager.getCutoutAppliedRegion()
+    override val windowRegion
+        get() = if (io.github.fate_grand_automata.accessibility.SharkWindow.current != null)
+            io.github.fate_grand_automata.accessibility.SharkWindow.logicalRegion
+        else cutoutManager.getCutoutAppliedRegion()
 
     override val canLongSwipe =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
