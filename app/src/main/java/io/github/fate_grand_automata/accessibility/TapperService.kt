@@ -25,9 +25,12 @@ class TapperService : AccessibilityService() {
     override fun onServiceConnected() {
         Timber.i("Accessibility Service bound to system")
 
-        // We only want events from FGO
+        // SHARK split mode must enumerate the FGO window even while the other
+        // split pane owns input focus.
         serviceInfo = serviceInfo.apply {
-            packageNames = GameServers.packageNames.keys.toTypedArray()
+            packageNames = null
+            flags = flags or
+                android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
 
         instance = this
@@ -72,6 +75,10 @@ class TapperService : AccessibilityService() {
 
             else -> {}
         }
+    }
+
+    internal fun noteServer(server: GameServer) {
+        detectedFgoServer = server
     }
 
     override fun onInterrupt() {}
