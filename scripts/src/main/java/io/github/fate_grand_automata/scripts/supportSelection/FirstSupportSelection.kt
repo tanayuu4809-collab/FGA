@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.supportSelection
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.sharkSupportPickerVisible
+import io.github.fate_grand_automata.scripts.sharkFirstSupportTapTarget
 import io.github.fate_grand_automata.scripts.SharkRecognition
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -15,13 +16,16 @@ class FirstSupportSelection @Inject constructor(
     override fun select(): SupportSelectionResult {
         0.5.seconds.wait()
 
-        if (sharkSupportPickerVisible()) {
-            // A split-screen tap can be consumed just to focus the FGO window.
-            // Retry at most once, and ONLY while the support list is still
-            // positively recognized. Do not blindly double-tap a new screen.
+        val firstRow = sharkFirstSupportTapTarget()
+        if (firstRow != null) {
+            // Use the detected row's center Y, not the legacy (0,500)
+            // coordinate. Split-screen aspect and black bars can shift it.
+            // After one gesture, only retry while the same screen is detected.
             for (attempt in 1..2) {
-                SharkRecognition.screen("サポートタップ $attempt 回目")
-                locations.support.firstSupportClick.click()
+                val target = sharkFirstSupportTapTarget()
+                    ?: return SupportSelectionResult.Done
+                SharkRecognition.screen("サポート狙点: x=${target.x}, y=${target.y}, attempt=$attempt")
+                target.click()
                 repeat(6) {
                     0.5.seconds.wait()
                     if (!sharkSupportPickerVisible()) {
@@ -34,8 +38,15 @@ class FirstSupportSelection @Inject constructor(
             return SupportSelectionResult.Refresh
         }
 
+        // Stock detection can still handle the original full-screen layout.
+        // Otherwise refuse a blind hardcoded tap that can hit another window.
+        if (!locations.support.screenCheckRegion.exists(
+                images[Images.SupportScreen], similarity = 0.85
+            )
+        ) {
+            error("SHARK: first support row not localized; no blind tap")
+        }
         locations.support.firstSupportClick.click()
-        // Stock full-screen support detection is still used as a fallback.
         val supportPicked = locations.support.screenCheckRegion.waitVanish(
             images[Images.SupportScreen],
             similarity = 0.85,
