@@ -26,7 +26,6 @@ import kotlin.math.roundToInt
 
 internal class SharkScreenshotService(private val colorManager: ColorManager) : ScreenshotService {
     private val rgba = Mat()
-    private val masked = Mat()
     private val scaled = Mat()
     private val output = Mat()
     private val pattern = DroidCvPattern(output, ownsMat = false)
@@ -85,19 +84,19 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
         try {
             if (!SharkWindow.valid(false) || region.right > bitmap.width || region.bottom > bitmap.height) fail("window bounds outside bitmap or changed: $region bitmap=${bitmap.width}x${bitmap.height}")
             val scale = RealScale(FgoGameAreaManager(region.size) { region.location }).screenToImage ?: 1.0
-            val w = (bitmap.width * scale).roundToInt()
-            val h = (bitmap.height * scale).roundToInt()
+            // Matchers use FGO-local image coordinates. Normalize the selected FGO window
+            // at the capture boundary instead of preserving display/split-screen offsets.
+            val w = (region.width * scale).roundToInt()
+            val h = (region.height * scale).roundToInt()
             if (w !in 1..8192 || h !in 1..8192 || w.toLong() * h > 12000000L) fail("scaled frame exceeds limit: ${w}x${h}")
             Utils.bitmapToMat(bitmap, rgba)
-            // Preserve FGA's full-screen coordinate system, but remove other apps' pixels.
-            masked.create(rgba.rows(), rgba.cols(), rgba.type())
-            masked.setTo(org.opencv.core.Scalar.all(0.0))
+            // Crop first: every downstream template/region now sees the same FGO-local
+            // coordinate frame regardless of split-screen placement on the physical display.
             val rect = Rect(region.x, region.y, region.width, region.height)
             rgba.submat(rect).use { source ->
-                masked.submat(rect).use { dest -> source.copyTo(dest) }
+                Imgproc.resize(source, scaled, Size(w.toDouble(), h.toDouble()), 0.0, 0.0,
+                    if (scale > 1.0) Imgproc.INTER_CUBIC else Imgproc.INTER_AREA)
             }
-            Imgproc.resize(masked, scaled, Size(w.toDouble(), h.toDouble()), 0.0, 0.0,
-                if (scale > 1.0) Imgproc.INTER_CUBIC else Imgproc.INTER_AREA)
             Imgproc.cvtColor(scaled, output, if (colorManager.isColor) Imgproc.COLOR_RGBA2BGR else Imgproc.COLOR_RGBA2GRAY)
             Timber.d("SHARK capture %dx%d region=%s scale=%.3f output=%dx%d", bitmap.width, bitmap.height, region, scale, w, h)
             SharkDiagnostics.write("Capture: ${bitmap.width}x${bitmap.height} region=$region scale=$scale output=${w}x${h}")
@@ -114,7 +113,6 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
         if (closed) return
         closed = true
         rgba.release()
-        masked.release()
         scaled.release()
         output.release()
     }
