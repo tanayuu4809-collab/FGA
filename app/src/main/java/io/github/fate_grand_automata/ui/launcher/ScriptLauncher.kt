@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
@@ -47,28 +48,51 @@ fun ScriptLauncher(
 
             HorizontalDivider()
 
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row {
-                    if (scriptMode == ScriptModeEnum.SupportImageMaker) {
-                        TextButton(onClick = { onResponse(ScriptLauncherResponse.SupportImageMaker) }) {
-                            Text(stringResource(R.string.p_script_mode_support_image_maker))
+            val compactPortrait = LocalConfiguration.current.screenWidthDp < 500
+            if (compactPortrait && scriptMode == ScriptModeEnum.SupportImageMaker) {
+                // SHARK 9 portrait split-screen: three buttons in one footer
+                // squeezed the OK label into a vertical column.
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { onResponse(ScriptLauncherResponse.SupportImageMaker) }) {
+                        Text(stringResource(R.string.p_script_mode_support_image_maker))
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.End,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        TextButton(onClick = { onResponse(ScriptLauncherResponse.Cancel) }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                        TextButton(
+                            onClick = { onResponse(responseBuilder.build()) },
+                            enabled = responseBuilder.canBuild()
+                        ) {
+                            Text(stringResource(android.R.string.ok))
                         }
                     }
                 }
-
-                Row {
-                    TextButton(onClick = { onResponse(ScriptLauncherResponse.Cancel) }) {
-                        Text(stringResource(android.R.string.cancel))
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row {
+                        if (scriptMode == ScriptModeEnum.SupportImageMaker) {
+                            TextButton(onClick = { onResponse(ScriptLauncherResponse.SupportImageMaker) }) {
+                                Text(stringResource(R.string.p_script_mode_support_image_maker))
+                            }
+                        }
                     }
-
-                    TextButton(
-                        onClick = { onResponse(responseBuilder.build()) },
-                        enabled = responseBuilder.canBuild()
-                    ) {
-                        Text(stringResource(android.R.string.ok))
+                    Row {
+                        TextButton(onClick = { onResponse(ScriptLauncherResponse.Cancel) }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                        TextButton(
+                            onClick = { onResponse(responseBuilder.build()) },
+                            enabled = responseBuilder.canBuild()
+                        ) {
+                            Text(stringResource(android.R.string.ok))
+                        }
                     }
                 }
             }
