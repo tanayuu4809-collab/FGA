@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,8 @@ import io.github.fate_grand_automata.ui.prefs.LanguagePref
 import io.github.fate_grand_automata.ui.prefs.ListPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
+import io.github.fate_grand_automata.util.SharkUpdater
+import kotlinx.coroutines.launch
 
 @Composable
 @OptIn(ExperimentalPermissionsApi::class)
@@ -228,6 +231,9 @@ private fun MainScreenContent(
     languagePref: LanguagePref
 ) {
     val diagnosticContext = LocalContext.current
+    val updateScope = rememberCoroutineScope()
+    var updaterBusy by remember { mutableStateOf(false) }
+    var updaterMessage by remember { mutableStateOf<String?>(null) }
     Box {
         LazyColumn(
             modifier = Modifier
@@ -238,6 +244,21 @@ private fun MainScreenContent(
                     HeadingButton(
                         text = "SHARK: ${BuildConfig.VERSION_CODE}",
                         onClick = { navigate(MainScreenDestinations.Releases) }
+                    )
+                    HeadingButton(
+                        text = if (updaterBusy) "更新確認中…" else "GitHubから更新",
+                        onClick = {
+                            if (!updaterBusy) {
+                                updaterBusy = true
+                                updateScope.launch {
+                                    try {
+                                        SharkUpdater.checkAndInstall(diagnosticContext) { updaterMessage = it }
+                                    } finally {
+                                        updaterBusy = false
+                                    }
+                                }
+                            }
+                        }
                     )
                     HeadingButton(
                         text = "診断ログ共有",
@@ -263,6 +284,16 @@ private fun MainScreenContent(
 
                 }
 
+            }
+
+            item {
+                updaterMessage?.let { message ->
+                    Text(
+                        text = message,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
             item {
