@@ -426,7 +426,10 @@ class ScriptManager @Inject constructor(
                 "support_friends_only" to false
             ))
             preferences.selectedBattleConfig = simple
-        } else if (preferences.battleConfigs.none { it.id == preferences.selectedBattleConfig.id }) {
+        } else if (preferences.battleConfigs.none { it.id == preferences.selectedBattleConfig.id } ||
+            preferences.selectedBattleConfig.name.trim() == "--") {
+            // An older install can leave the empty "--" profile selected
+            // even though the SHARK simple profile already exists.
             preferences.selectedBattleConfig = preferences.forBattleConfig("shark9-simple")
         }
 
