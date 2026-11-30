@@ -104,13 +104,17 @@ class Battle @Inject constructor(
             return
         }
         prefs.waitBeforeCards.wait()
-        repeat(8) { attempt ->
+        repeat(5) {
             val ready = useSameSnapIn {
                 CommandCard.Face.list.filter { face ->
                     val region = locations.attack.typeRegion(face)
-                    images[Images.Buster] in region ||
-                        images[Images.Arts] in region ||
-                        images[Images.Quick] in region
+                    val stunRegion = region.copy(y = 930, width = 248, height = 188)
+                    val stunned = listOf(
+                        images[Images.Stun], images[Images.Immobilized], images[Images.StunBuster],
+                        images[Images.StunArts], images[Images.StunQuick]
+                    ) in stunRegion
+                    !stunned && (images[Images.Buster] in region ||
+                        images[Images.Arts] in region || images[Images.Quick] in region)
                 }
             }
             if (ready.size >= 3) {
@@ -119,7 +123,7 @@ class Battle @Inject constructor(
                 0.5.seconds.wait()
                 return
             }
-            0.5.seconds.wait()
+            0.7.seconds.wait()
         }
         io.github.fate_grand_automata.scripts.SharkRecognition.screen(null)
         error("SHARK: command card screen not confirmed (need 3 visible cards)")
