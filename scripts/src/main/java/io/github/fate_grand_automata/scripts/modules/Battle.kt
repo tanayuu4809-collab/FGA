@@ -118,12 +118,14 @@ class Battle @Inject constructor(
                 }
             }
             if (ready.size >= 3) {
+                io.github.fate_grand_automata.scripts.SharkRecognition.screen("カード選択 ${ready.size}枚")
                 ready.take(3).forEach { caster.use(it) }
                 0.5.seconds.wait()
                 return
             }
             0.7.seconds.wait()
         }
+        io.github.fate_grand_automata.scripts.SharkRecognition.screen(null)
         error("SHARK: command card screen not confirmed (need 3 visible cards)")
     }
 

@@ -5,3 +5,5 @@ Diagnostic share: the main screen heading button 診断ログ共有 shares a rot
 
 ## Simple preset
 On first script launch a dedicated configuration `SHARK 簡易周回（最上段・通常攻撃）` is created and selected. It uses the first visible support in the current class list, and the first three recognized non-stunned ordinary command cards, left to right. No skills, NP, card affinities, or face matching are used for this preset. Other configurations retain standard behavior. If fewer than three cards can be confirmed after retries, the script stops instead of blindly tapping. This does not guarantee a battle win. Device verification pending.
+
+The draggable floating controls now include the existing Suzune icon with live status. Gray = target detected/idle, amber = focus or frame pending, blue = recent frame acquired but no recognized screen, green = actual battle validator/card screen matched, red = target or capture failure. A recent frame is not itself proof of recognition. Move the controls away from the FGO viewport to avoid obstructing template matches.

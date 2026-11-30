@@ -201,17 +201,19 @@ class AutoBattle @Inject constructor(
             { isBetweenWaves() } to { locations.battle.battleSafeMiddleOfScreenClick.click() },
         )
 
-        // Loop through SCREENS until a Validator returns true
+        val screenNames = listOf(
+            "通信再試行", "戦闘・Attack", "クエスト一覧", "宝具演出", "絆画面",
+            "リザルト", "ドロップ", "報酬", "サポート選択", "連続出撃",
+            "ポッド不足", "幕間終了", "撤退", "ストーリー", "フレンド申請",
+            "絆礼装", "礼装詳細", "退場演出", "ランクアップ", "Wave移行"
+        )
+        // Report only actual successful screen validators, not the default Battle mode.
         while (true) {
-            val actor = useSameSnapIn {
-                screens
-                    .asSequence()
-                    .filter { (validator, _) -> validator() }
-                    .map { (_, actor) -> actor }
-                    .firstOrNull()
+            val match = useSameSnapIn {
+                screens.entries.withIndex().firstOrNull { it.value.key.invoke() }
             }
-
-            actor?.invoke()
+            io.github.fate_grand_automata.scripts.SharkRecognition.screen(match?.let { screenNames.getOrNull(it.index) })
+            match?.value?.value?.invoke()
 
             0.5.seconds.wait()
         }

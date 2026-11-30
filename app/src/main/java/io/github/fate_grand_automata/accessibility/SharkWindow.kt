@@ -41,7 +41,10 @@ internal object SharkWindow {
         }
     }
 
+    fun preview(): Target? = read()
+
     fun begin(): Boolean {
+        io.github.fate_grand_automata.scripts.SharkRecognition.reset()
         val target = read()
         current = target?.takeIf { it.focused }
         SharkDiagnostics.write("Start: $current")

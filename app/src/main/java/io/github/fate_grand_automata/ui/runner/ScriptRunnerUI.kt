@@ -1,6 +1,21 @@
 package io.github.fate_grand_automata.ui.runner
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import io.github.fate_grand_automata.accessibility.SharkWindow
+import io.github.fate_grand_automata.scripts.SharkRecognition
+import kotlinx.coroutines.delay
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -63,6 +78,11 @@ fun ScriptRunnerUI(
                         onDrag(dragAmount.x, dragAmount.y)
                     }
                 }
+
+            SharkIndicator(
+                active = state == ScriptRunnerUIState.Running || !enabled,
+                modifier = dragModifier
+            )
 
             Surface(
                 color = when (state) {
@@ -176,6 +196,53 @@ fun ScriptRunnerUI(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharkIndicator(active: Boolean, modifier: Modifier = Modifier) {
+    var label by remember { mutableStateOf("確認中") }
+    var detail by remember { mutableStateOf("") }
+    var tint by remember { mutableStateOf(Color(0xFF8B929D)) }
+    LaunchedEffect(active) {
+        while (true) {
+            val target = SharkWindow.preview()
+            val snap = SharkRecognition.snapshot
+            val now = System.nanoTime()
+            val fresh = snap.captureAt != 0L && now - snap.captureAt < 3_000_000_000L
+            val identified = snap.screenAt != 0L && now - snap.screenAt < 5_000_000_000L
+            detail = target?.let { "${it.region.width}×${it.region.height}" } ?: ""
+            when {
+                target == null -> { label = "FGO未検出"; tint = Color(0xFFEF7373) }
+                !target.focused -> { label = "フォーカス待ち"; tint = Color(0xFFF0B85C) }
+                !active -> { label = "FGO検出・待機"; tint = Color(0xFF8B929D) }
+                snap.failed -> { label = "画像取得失敗"; tint = Color(0xFFEF7373) }
+                !fresh -> { label = "画像取得待ち"; tint = Color(0xFFF0B85C) }
+                identified && snap.screen != null -> { label = snap.screen; tint = Color(0xFF74DA9A) }
+                else -> { label = "画像OK・判定待ち"; tint = Color(0xFF80BFFF) }
+            }
+            delay(500)
+        }
+    }
+    Surface(
+        modifier = modifier.padding(end = 4.dp),
+        color = Color(0xE8212937),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(4.dp)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.shark_suzune),
+                contentDescription = "涼音ちゃん 認識状態",
+                modifier = Modifier.size(32.dp).clip(CircleShape).border(2.dp, tint, CircleShape)
+            )
+            Column(modifier = Modifier.padding(start = 5.dp).widthIn(max = 108.dp)) {
+                Text(label, color = tint, fontSize = 11.sp, maxLines = 2)
+                if (detail.isNotEmpty()) Text(detail, color = Color.White, fontSize = 9.sp)
             }
         }
     }

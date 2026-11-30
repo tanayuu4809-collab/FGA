@@ -34,6 +34,7 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
     private var lastRequest = 0L
 
     private fun fail(reason: String = "no valid FGO screenshot"): Nothing {
+        io.github.fate_grand_automata.scripts.SharkRecognition.captureFailed()
         SharkDiagnostics.write("Capture failed: $reason")
         throw KnownException(KnownException.Reason.NoScreenshotReceived)
     }
@@ -62,6 +63,7 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
             }
 
             override fun onFailure(errorCode: Int) {
+                io.github.fate_grand_automata.scripts.SharkRecognition.captureFailed()
                 SharkDiagnostics.write("Capture OS error: $errorCode")
                 Timber.w("SHARK capture OS error %d", errorCode)
                 result.completeExceptionally(IllegalStateException("Screenshot error " + errorCode))
@@ -99,6 +101,7 @@ internal class SharkScreenshotService(private val colorManager: ColorManager) : 
             Imgproc.cvtColor(scaled, output, if (colorManager.isColor) Imgproc.COLOR_RGBA2BGR else Imgproc.COLOR_RGBA2GRAY)
             Timber.d("SHARK capture %dx%d region=%s scale=%.3f output=%dx%d", bitmap.width, bitmap.height, region, scale, w, h)
             SharkDiagnostics.write("Capture: ${bitmap.width}x${bitmap.height} region=$region scale=$scale output=${w}x${h}")
+            io.github.fate_grand_automata.scripts.SharkRecognition.captured()
             return pattern
         } finally {
             bitmap.recycle()
