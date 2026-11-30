@@ -414,6 +414,22 @@ class ScriptManager @Inject constructor(
             return
         }
 
+        // Install a dedicated, reusable preset without overwriting other battle configs.
+        if (preferences.battleConfigs.none { it.id == "shark9-simple" }) {
+            val simple = preferences.addBattleConfig("shark9-simple")
+            simple.import(mapOf(
+                "autoskill_name" to "SHARK 簡易周回（最上段・通常攻撃）",
+                "autoskill_cmd" to "",
+                "support_mode" to "First",
+                "support_fallback" to "Manual",
+                "autoskill_support_class" to "None",
+                "support_friends_only" to false
+            ))
+            preferences.selectedBattleConfig = simple
+        } else if (preferences.battleConfigs.none { it.id == preferences.selectedBattleConfig.id }) {
+            preferences.selectedBattleConfig = preferences.forBattleConfig("shark9-simple")
+        }
+
         uiStateHolder.isPlayButtonEnabled = false
 
         val scriptComponent = componentBuilder

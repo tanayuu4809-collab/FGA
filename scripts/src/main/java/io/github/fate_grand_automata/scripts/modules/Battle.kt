@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.models.NPUsage
+import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.Skill
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
@@ -72,6 +73,11 @@ class Battle @Inject constructor(
 
         onTurnStarted()
 
+        if (battleConfig.id == "shark9-simple") {
+            simpleAttack()
+            return
+        }
+
         if (battleConfig.addRaidTurnDelay){
             battleConfig.raidTurnDelaySeconds.seconds.wait()
         }
@@ -88,6 +94,37 @@ class Battle @Inject constructor(
         card.clickCommandCards(cards, npUsage)
 
         0.5.seconds.wait()
+    }
+
+    // The SHARK preset needs no servant-face matching, NP planning, or skill sequence.
+    // Verify the command cards themselves before any tap; prefer left-to-right order.
+    private fun simpleAttack() {
+        locations.battle.attackClick.click()
+        if (!locations.battle.screenCheckRegion.waitVanish(images[Images.BattleScreen], 5.seconds)) {
+            return
+        }
+        prefs.waitBeforeCards.wait()
+        repeat(5) {
+            val ready = useSameSnapIn {
+                CommandCard.Face.list.filter { face ->
+                    val region = locations.attack.typeRegion(face)
+                    val stunRegion = region.copy(y = 930, width = 248, height = 188)
+                    val stunned = listOf(
+                        images[Images.Stun], images[Images.Immobilized], images[Images.StunBuster],
+                        images[Images.StunArts], images[Images.StunQuick]
+                    ) in stunRegion
+                    !stunned && (images[Images.Buster] in region ||
+                        images[Images.Arts] in region || images[Images.Quick] in region)
+                }
+            }
+            if (ready.size >= 3) {
+                ready.take(3).forEach { caster.use(it) }
+                0.5.seconds.wait()
+                return
+            }
+            0.7.seconds.wait()
+        }
+        error("SHARK: command card screen not confirmed (need 3 visible cards)")
     }
 
     private fun shouldShuffle(cards: List<ParsedCard>, npUsage: NPUsage): Boolean {
