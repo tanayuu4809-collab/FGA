@@ -113,9 +113,6 @@ class Battle @Inject constructor(
                         images[Images.Quick] in region
                 }
             }
-            io.github.fate_grand_automata.util.SharkDiagnostics.write(
-                "Card detect: attempt=${attempt + 1} visible=${ready.size}"
-            )
             if (ready.size >= 3) {
                 io.github.fate_grand_automata.scripts.SharkRecognition.screen("カード選択 ${ready.size}枚")
                 ready.take(3).forEach { caster.use(it) }
