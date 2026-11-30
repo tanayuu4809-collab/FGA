@@ -35,6 +35,9 @@ internal object SharkDiagnostics {
     @Synchronized private fun read(context: Context): String = buildString {
         appendLine("FGA SHARK diagnostics")
         appendLine("Android ${Build.VERSION.RELEASE} SDK ${Build.VERSION.SDK_INT} / ${Build.MODEL}")
+        // Export the live recognition trace even when farming is stalled and no
+        // Script EXIT event has been generated yet. This changes diagnostics only.
+        appendLine("Live recognition: " + io.github.fate_grand_automata.scripts.SharkRecognition.trace())
         for (name in listOf("shark-diagnostic.previous.log", "shark-diagnostic.log")) {
             val file = File(context.filesDir, name)
             if (file.isFile) append(runCatching { file.readText(Charsets.UTF_8) }.getOrDefault(""))
