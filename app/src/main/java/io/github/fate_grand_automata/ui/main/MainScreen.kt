@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.main
 
+import io.github.fate_grand_automata.ui.more.GithubUpdatePreference
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.content.Context
 import android.net.Uri
@@ -270,6 +271,10 @@ private fun MainScreenContent(
                     )
                 ) {
                     Column {
+                        GithubUpdatePreference()
+
+                        HorizontalDivider()
+
                         Preference(
                             title = stringResource(R.string.p_battle_config),
                             summary = stringResource(R.string.p_battle_config_summary),
