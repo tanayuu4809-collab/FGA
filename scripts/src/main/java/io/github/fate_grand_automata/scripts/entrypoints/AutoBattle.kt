@@ -102,6 +102,8 @@ class AutoBattle @Inject constructor(
     // Story mode: since when the chapter map has been showing without a NEXT label
     private var storyNextMissingSince: TimeSource.Monotonic.ValueTimeMark? = null
     private var storyNextLastMiss: TimeSource.Monotonic.ValueTimeMark? = null
+    // Story mode: a party screen dialog was dismissed, so Battle Start still has to be pressed
+    private var storyPartyStartPending = false
     // Story mode: index into storyNextRungs of the size NEXT was last found at
     private var storyNextRung: Int? = null
     // Story mode: when all sizes were last tried
@@ -192,7 +194,19 @@ class AutoBattle @Inject constructor(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
             // before isInMenu: the MENU button stays visible behind this dialog
             { isStoryQuestStartConfirm() } to { locations.storyQuestStartClick.click() },
+            { storyPartyDialog() != null } to { handleStoryPartyDialogs() },
+            // A party dialog showed up after Battle Start was pressed; press it again
+            { storyPartyStartPending } to {
+                storyPartyStartPending = false
+                // The same Close button also appears on map notices; there Battle Start's
+                // spot is the MENU button
+                if (!isInMenu()) {
+                    locations.menuStartQuestClick.click()
+                    2.seconds.wait()
+                }
+            },
             { battle.isIdle() } to {
+                storyPartyStartPending = false
                 storySkipPossible = false
                 isInBattle = true
                 battle.performBattle()
@@ -597,6 +611,50 @@ class AutoBattle @Inject constructor(
         menu()
     }
 
+    private enum class StoryPartyDialog { AutoFormation, FormationConditions }
+
+    /**
+     * Special story quests can open dialogs on the party screen that block Battle Start.
+     */
+    private fun storyPartyDialog(): StoryPartyDialog? = when {
+        !prefs.storyMode -> null
+        findImage(locations.storyAutoFormationRegion, Images.StoryAutoFormation) ->
+            StoryPartyDialog.AutoFormation
+        findImage(locations.storyPartyCloseRegion, Images.Close) ->
+            StoryPartyDialog.FormationConditions
+        else -> null
+    }
+
+    /**
+     * Answers party screen dialogs until none shows up for a moment. Auto formation is
+     * accepted: these quests don't use the saved parties, and the default party can be empty.
+     */
+    private fun handleStoryPartyDialogs() {
+        var quietSince = TimeSource.Monotonic.markNow()
+        val giveUp = TimeSource.Monotonic.markNow()
+
+        while (giveUp.elapsedNow() < 15.seconds) {
+            when (useSameSnapIn { storyPartyDialog() }) {
+                StoryPartyDialog.AutoFormation -> {
+                    locations.storyAutoFormationClick.click()
+                    storyPartyStartPending = true
+                    2.seconds.wait()
+                    quietSince = TimeSource.Monotonic.markNow()
+                }
+                StoryPartyDialog.FormationConditions -> {
+                    locations.storyPartyCloseClick.click()
+                    storyPartyStartPending = true
+                    1.seconds.wait()
+                    quietSince = TimeSource.Monotonic.markNow()
+                }
+                null -> {
+                    if (quietSince.elapsedNow() > 1.5.seconds) return
+                    0.5.seconds.wait()
+                }
+            }
+        }
+    }
+
     private fun isStoryQuestStartConfirm() =
         prefs.storyMode && findImage(locations.storyQuestStartRegion, Images.StoryQuestStart)
 
@@ -624,6 +682,11 @@ class AutoBattle @Inject constructor(
     private
 
     fun startQuest() {
+        if (prefs.storyMode) {
+            handleStoryPartyDialogs()
+            storyPartyStartPending = false
+        }
+
         partySelection.selectParty()
 
         locations.menuStartQuestClick.click()

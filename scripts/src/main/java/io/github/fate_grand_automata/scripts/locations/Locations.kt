@@ -111,6 +111,15 @@ class Locations @Inject constructor(
     val storyQuestStartClick = Location(400, 1124).xFromCenter()
 
     /**
+     * Story mode, party screen of special quests: "Auto-form" on the auto formation prompt,
+     * and "Close" on the formation conditions notice.
+     */
+    val storyAutoFormationRegion = Region(240, 1120, 680, 200).xFromCenter()
+    val storyAutoFormationClick = Location(572, 1206).xFromCenter()
+    val storyPartyCloseRegion = Region(-200, 1120, 400, 160).xFromCenter()
+    val storyPartyCloseClick = Location(-4, 1200).xFromCenter()
+
+    /**
      * Story mode: "Close" on the repeat dialog, mirrored from [continueRegion].
      */
     val storyRepeatCloseRegion = Region(-920, 1000, 800, 300).xFromCenter()
