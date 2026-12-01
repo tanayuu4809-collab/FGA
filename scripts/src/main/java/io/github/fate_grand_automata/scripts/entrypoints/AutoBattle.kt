@@ -27,6 +27,7 @@ import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -278,57 +279,146 @@ class AutoBattle @Inject constructor(
         return true
     }
 
-    private fun partyScreenVisible(): Boolean {
-        if (isInSupport()) return false
-        if (locations.selectedPartyRegion.exists(images[Images.SelectedParty], similarity = 0.74))
-            return true
+    // ---- Pre-party popup handling: timing diagnostics + faster polling ----
+    // Set to false to silence the per-frame "timing" lines.
+    private val timingLog = true
+    private val timing = StringBuilder()
+    private var lastPartyOcrAt = 0L
+
+    private fun elapsedMs(since: Long) = (System.nanoTime() - since) / 1_000_000
+
+    private inline fun <T> stage(label: String, block: () -> T): T {
+        val t0 = System.nanoTime()
+        try {
+            return block()
+        } finally {
+            if (timingLog) timing.append(label).append('=').append(elapsedMs(t0)).append("ms ")
+        }
+    }
+
+    // true = party screen, false = not, null = SelectedParty was not found and the
+    // (slow) OCR fallback was skipped on this frame, so there is no information.
+    private fun partyScreenVisible(allowOcr: Boolean = true): Boolean? {
+        if (stage("support") { isInSupport() }) return false
+        if (stage("selParty") {
+                locations.selectedPartyRegion.exists(images[Images.SelectedParty], similarity = 0.74)
+            }
+        ) return true
+        if (!allowOcr) return null
         // Event party screens can show LIMITED. OCR is only a fallback.
-        val header = runCatching {
-            locations.partyHeaderRecoveryRegion.detectText(upscale = true)
-        }.getOrDefault("")
+        lastPartyOcrAt = System.nanoTime()
+        val header = stage("ocr") {
+            runCatching {
+                locations.partyHeaderRecoveryRegion.detectText(upscale = true)
+            }.getOrDefault("")
+        }
         return Regex("""L[1I]M[1I]TED""", RegexOption.IGNORE_CASE).containsMatchIn(header)
     }
 
-    private enum class PrePartyScreen { STORY_SKIP, PARTY, CLOSE, OTHER }
+    private enum class PrePartyScreen { STORY_SKIP, PARTY, CLOSE, OTHER, SKIPPED }
 
     // A modal can leave LIMITED/the selected party dot visible underneath.
     // Search the actual close button before accepting the background as ready.
     // Also accepts the 自動編成の実行確認 dialog by pressing "自動編成する".
-    private fun prePartyPopupButton(): Match? =
-        locations.prePartyPopupRegion.find(images[Images.Close], similarity = 0.90)
-            ?: locations.autoPartyConfirmRegion
+    private var lastPopupWideAt = 0L
+    private var lastPopupFromWide = false
+
+    // Fast path: both buttons sit at fixed positions, so only a small window around
+    // each expected position is matched every frame. The old wide search for 閉じる
+    // (unknown modal layouts) is kept, but only about once per 1.5 s.
+    private fun prePartyPopupButton(allowWide: Boolean = false): Match? {
+        lastPopupFromWide = false
+        stage("closeFixed") {
+            locations.prePartyCloseFixedRegion.find(images[Images.Close], similarity = 0.90)
+        }?.let { return it }
+        stage("autoParty") {
+            locations.autoPartyConfirmRegion
                 .find(images[Images.AutoPartyConfirm], similarity = 0.85)
+        }?.let { return it }
+        if (!allowWide) return null
+        lastPopupWideAt = System.nanoTime()
+        return stage("closeWide") {
+            locations.prePartyPopupRegion.find(images[Images.Close], similarity = 0.90)
+        }?.also { lastPopupFromWide = true }
+    }
+
+    /**
+     * After tapping a modal button: return as soon as a fresh frame no longer shows
+     * a modal button, instead of always sleeping a fixed 0.8 s. Gives up after 0.8 s,
+     * after which the caller re-detects exactly as before.
+     * @return ms until the modal was gone, or -1 on timeout
+     */
+    private fun waitPopupGone(): Long {
+        val t0 = System.nanoTime()
+        // A modal that was only found by the wide search is also checked by it.
+        val wide = lastPopupFromWide
+        while (elapsedMs(t0) < 800) {
+            0.12.seconds.wait(false)
+            if (useSameSnapIn { prePartyPopupButton(allowWide = wide) } == null) {
+                timing.setLength(0)
+                return elapsedMs(t0)
+            }
+        }
+        timing.setLength(0)
+        return -1
+    }
 
     private fun awaitPartyScreen() {
         // A support selection may be followed by a story/dialogue rather than the
         // party screen. Reuse the normal story handlers during this transition.
-        var consecutive = 0
         var popupTaps = 0
-        var idleSince = System.nanoTime()
-        val deadline = idleSince + 120_000_000_000L
+        val startedAt = System.nanoTime()
+        var idleSince = startedAt
+        val deadline = startedAt + 120_000_000_000L
+        // Party screen must be seen on >= 2 frames spanning >= 0.8 s (the window the
+        // old 2 x (0.6 s sleep + scan) loop gave a late modal to appear), but the
+        // popup itself is now polled much faster than that.
+        var partySince = 0L
+        var partyFrames = 0
+        var lastRecoverAt = 0L
+        lastPartyOcrAt = 0L
+        lastPopupWideAt = 0L
         unknownPollCount = 0
         recoveryCandidate = null
         recoveryMatches = 0
 
         while (System.nanoTime() < deadline &&
             System.nanoTime() - idleSince < 30_000_000_000L) {
+            val loopStart = System.nanoTime()
+            timing.setLength(0)
+            // OCR fallback runs at most every 0.6 s; popup/party-dot checks run every frame.
+            val allowOcr = lastPartyOcrAt == 0L || loopStart - lastPartyOcrAt >= 600_000_000L
+            val allowWide = lastPopupWideAt == 0L || loopStart - lastPopupWideAt >= 1_500_000_000L
             val (popup, screen) = useSameSnapIn {
-                val close = prePartyPopupButton()
+                if (timingLog) timing.append("snap=").append(elapsedMs(loopStart)).append("ms ")
+                val close = prePartyPopupButton(allowWide)
                 close to when {
                     close != null -> PrePartyScreen.CLOSE
-                    needsToStorySkip() -> PrePartyScreen.STORY_SKIP
-                    partyScreenVisible() -> PrePartyScreen.PARTY
-                    isInInterludeEndScreen() -> PrePartyScreen.CLOSE
-                    else -> PrePartyScreen.OTHER
+                    stage("skip") { needsToStorySkip() } -> PrePartyScreen.STORY_SKIP
+                    else -> {
+                        val party = partyScreenVisible(allowOcr)
+                        when {
+                            party == true -> PrePartyScreen.PARTY
+                            stage("interlude") { isInInterludeEndScreen() } -> PrePartyScreen.CLOSE
+                            party == null -> PrePartyScreen.SKIPPED
+                            else -> PrePartyScreen.OTHER
+                        }
+                    }
                 }
             }
+            if (timingLog) {
+                println("FGA-BLUESTACKS: timing await=+${elapsedMs(startedAt)}ms " +
+                    "screen=${if (popup != null) "POPUP" else screen} loop=${elapsedMs(loopStart)}ms $timing")
+            }
             if (popup != null) {
-                consecutive = 0
+                partySince = 0L
+                partyFrames = 0
                 if (popupTaps >= 3) {
                     error("BLUESTACKS: pre-party popup remains after 3 close attempts")
                 }
                 popupTaps++
-                println("FGA-BLUESTACKS: pre-party popup close attempt $popupTaps at ${popup.region.center}")
+                println("FGA-BLUESTACKS: pre-party popup close attempt $popupTaps at ${popup.region.center} " +
+                    "(first seen +${elapsedMs(startedAt)}ms after await start; that scan took ${elapsedMs(loopStart)}ms)")
                 popup.region.center.click()
                 idleSince = System.nanoTime()
                 unknownPollCount = 0
@@ -336,40 +426,64 @@ class AutoBattle @Inject constructor(
                 recoveryMatches = 0
                 // A fresh frame must show that the modal disappeared. Never tap
                 // the party dots or Start while the detected modal remains.
-                0.8.seconds.wait()
+                val gone = waitPopupGone()
+                println("FGA-BLUESTACKS: popup gone after ${if (gone >= 0) "${gone}ms" else "timeout(800ms)"}")
                 continue
             }
-            if (screen == PrePartyScreen.PARTY) {
-                consecutive++
-                if (consecutive >= 2) {
-                    println("FGA-BLUESTACKS: party confirmed")
-                    return
-                }
-            } else {
-                consecutive = 0
-                val advanced = when (screen) {
-                    PrePartyScreen.STORY_SKIP -> {
-                        println("FGA-BLUESTACKS: pre-party STORY_SKIP")
-                        skipStory()
-                        true
+
+            var advanced = false
+            when (screen) {
+                PrePartyScreen.PARTY -> {
+                    if (partySince == 0L) partySince = loopStart
+                    partyFrames++
+                    if (partyFrames >= 2 && elapsedMs(partySince) >= 800) {
+                        println("FGA-BLUESTACKS: party confirmed +${elapsedMs(startedAt)}ms after await start")
+                        return
                     }
-                    PrePartyScreen.CLOSE -> {
-                        println("FGA-BLUESTACKS: pre-party CLOSE")
-                        locations.interludeCloseClick.click()
-                        true
-                    }
-                    // Exactly the existing normal-loop NEXT/CLOSE recovery.
-                    PrePartyScreen.OTHER -> recoverUnrecognizedScreen()
-                    PrePartyScreen.PARTY -> false
                 }
-                if (advanced) {
-                    idleSince = System.nanoTime()
-                    unknownPollCount = 0
-                    recoveryCandidate = null
-                    recoveryMatches = 0
+                // No information this frame (OCR throttled): keep the hold state.
+                PrePartyScreen.SKIPPED -> {}
+                else -> {
+                    partySince = 0L
+                    partyFrames = 0
+                    advanced = when (screen) {
+                        PrePartyScreen.STORY_SKIP -> {
+                            println("FGA-BLUESTACKS: pre-party STORY_SKIP")
+                            skipStory()
+                            true
+                        }
+                        PrePartyScreen.CLOSE -> {
+                            println("FGA-BLUESTACKS: pre-party CLOSE")
+                            locations.interludeCloseClick.click()
+                            true
+                        }
+                        // Same NEXT/CLOSE recovery as before, at its original ~0.6 s cadence.
+                        PrePartyScreen.OTHER -> {
+                            val now = System.nanoTime()
+                            if (now - lastRecoverAt >= 600_000_000L) {
+                                lastRecoverAt = now
+                                recoverUnrecognizedScreen()
+                            } else false
+                        }
+                        else -> false
+                    }
+                    if (advanced) {
+                        idleSince = System.nanoTime()
+                        unknownPollCount = 0
+                        recoveryCandidate = null
+                        recoveryMatches = 0
+                    }
                 }
             }
-            0.6.seconds.wait()
+
+            if (advanced) {
+                // After story skip / interlude close / recovery tap keep the original pause.
+                0.6.seconds.wait()
+            } else {
+                // Short poll so a modal that pops up is noticed quickly (not multiplied).
+                val pauseMs = (300 - elapsedMs(loopStart)).coerceAtLeast(50)
+                pauseMs.milliseconds.wait(false)
+            }
         }
         error("BLUESTACKS: party not confirmed after story recovery; no blind Start Quest tap")
     }

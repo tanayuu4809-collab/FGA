@@ -98,6 +98,12 @@ class Locations @Inject constructor(
     val prePartyPopupRegion = Region(-850, 450, 1700, 880).xFromCenter()
     // "自動編成する" button of the 自動編成の実行確認 dialog (right-hand button).
     val autoPartyConfirmRegion = Region(240, 1100, 620, 200).xFromCenter()
+    // "閉じる" of the 編成条件 modal. Measured on real screenshots: button centre is at
+    // (1276, 1200) in 2560x1440 script units (template 218x72 there). The window adds
+    // about +-100 x / +-60 y of tolerance, so only ~420x190 is searched instead of the
+    // whole lower half of the screen. Resolution scaling is done by the usual script->image
+    // transform, as for every other Region.
+    val prePartyCloseFixedRegion = Region(-213, 1104, 418, 192).xFromCenter()
     
     val partySelectionArray: List<Location> = (0..14).map {
         // Party 8 is on the center
