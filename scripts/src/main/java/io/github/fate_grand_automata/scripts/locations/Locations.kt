@@ -126,6 +126,11 @@ class Locations @Inject constructor(
     val storyPartyButtonRegion = Region(-700, -200, 700, 190).xFromRight().yFromBottom()
 
     /**
+     * Story mode: where to look for Close / OK on a screen none of the handlers knows.
+     */
+    val storyRecoverRegion = Region(-700, 700, 1400, 700).xFromCenter()
+
+    /**
      * Story mode: "Close" on the repeat dialog, mirrored from [continueRegion].
      */
     val storyRepeatCloseRegion = Region(-920, 1000, 800, 300).xFromCenter()

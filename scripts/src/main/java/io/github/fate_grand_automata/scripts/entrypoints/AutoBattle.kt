@@ -104,6 +104,8 @@ class AutoBattle @Inject constructor(
     private var storyNextLastMiss: TimeSource.Monotonic.ValueTimeMark? = null
     // Story mode: when a quest was last picked from the list
     private var storyQuestSelectedAt: TimeSource.Monotonic.ValueTimeMark? = null
+    // Story mode: since when no handler has recognised the screen
+    private var storyUnknownSince: TimeSource.Monotonic.ValueTimeMark? = null
     // Story mode: a party screen dialog was dismissed, so Battle Start still has to be pressed
     private var storyPartyStartPending = false
     // Story mode: index into storyNextRungs of the size NEXT was last found at
@@ -245,7 +247,12 @@ class AutoBattle @Inject constructor(
                     .firstOrNull()
             }
 
-            actor?.invoke()
+            if (actor != null) {
+                storyUnknownSince = null
+                actor()
+            } else if (prefs.storyMode && !isInBattle) {
+                recoverFromUnknownStoryScreen()
+            }
 
             0.5.seconds.wait()
         }
@@ -585,6 +592,9 @@ class AutoBattle @Inject constructor(
      * e.g. at the end of a chapter or when the map scrolled the label out of view.
      */
     private fun storyMap() {
+        // Back on the map, e.g. after withdrawing, which skips result()
+        isInBattle = false
+
         // Right after picking a quest, MENU is still visible behind the start confirmation,
         // and so is the quest list's own NEXT badge. Leave the screen to the dialog handlers.
         val selected = storyQuestSelectedAt
@@ -729,6 +739,32 @@ class AutoBattle @Inject constructor(
         prefs.storyMode && locations.storyQuestStartRegion.exists(images[Images.StoryQuestStart], similarity = STORY_BUTTON_SIMILARITY)
 
     /**
+     * Story mode is meant to run unattended through notices nobody wrote a handler for:
+     * rewards, unlock announcements, tutorials, login bonuses. When no handler has recognised
+     * the screen for a while, press Close or OK if one is showing, else tap the middle of the
+     * screen once, then wait again. Never during a battle, whose animations are unrecognised
+     * screens too.
+     */
+    private fun recoverFromUnknownStoryScreen() {
+        val since = storyUnknownSince
+            ?: TimeSource.Monotonic.markNow().also { storyUnknownSince = it }
+        if (since.elapsedNow() < STORY_UNKNOWN_SCREEN_WAIT) return
+
+        val button = useSameSnapIn {
+            locations.storyRecoverRegion.find(images[Images.Close])
+                ?: locations.storyRecoverRegion.find(images[Images.Ok])
+        }
+
+        if (button != null) {
+            button.region.click()
+        } else {
+            locations.middleOfScreenClick.click()
+        }
+
+        storyUnknownSince = TimeSource.Monotonic.markNow()
+    }
+
+    /**
      * Story mode never repeats a quest: the next one is a different node on the map.
      */
     private fun closeRepeatForStory() {
@@ -816,6 +852,7 @@ class AutoBattle @Inject constructor(
         val STORY_NEXT_FULL_SCAN_INTERVAL = 3.seconds
         val STORY_NEXT_GIVE_UP = 20.seconds
         val STORY_QUEST_SELECT_GRACE = 8.seconds
+        val STORY_UNKNOWN_SCREEN_WAIT = 8.seconds
         // Dialog buttons cut from 960x540 screenshots; device captures are sharper and score
         // lower. Their best false match over the reference screenshots is 0.5.
         const val STORY_BUTTON_SIMILARITY = 0.7
