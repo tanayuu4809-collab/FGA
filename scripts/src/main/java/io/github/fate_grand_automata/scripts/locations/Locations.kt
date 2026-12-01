@@ -166,6 +166,12 @@ class Locations @Inject constructor(
     val storyRepeatCloseRegion = Region(-920, 1000, 800, 300).xFromCenter()
     val menuStorySkipClick = Location(1080, 80).xFromCenter()
 
+    /**
+     * Story mode: a story choice. Choices are centred bars; this hits the second of two, or the
+     * middle one of three.
+     */
+    val storyChoiceClick = Location(0, 690).xFromCenter()
+
     val resultFriendRequestRegion = Region(600, 150, 100, 94).xFromCenter()
     val resultFriendRequestRejectClick = Location(-680, 1200).xFromCenter()
     val resultMatRewardsRegion = Region(800, 1220, 280, 130).xFromCenter()

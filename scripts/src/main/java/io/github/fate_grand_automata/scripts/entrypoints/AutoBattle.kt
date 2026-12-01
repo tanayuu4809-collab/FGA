@@ -521,7 +521,29 @@ class AutoBattle @Inject constructor(
         (prefs.storySkip || prefs.storyMode) && storySkipPossible &&
                 locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
 
+    // Story mode: when SKIP was last pressed, and how often in a row the story stayed put
+    private var storyLastSkipAt: TimeSource.Monotonic.ValueTimeMark? = null
+    private var storySkipsInARow = 0
+
     private fun skipStory() {
+        // SKIP stays on screen while the story waits for a choice, but does nothing there. So a
+        // story that is still there right after a skip is waiting for one: pick the middle one
+        // (the second of two). Any choice moves the story on.
+        if (prefs.storyMode) {
+            val last = storyLastSkipAt
+            storySkipsInARow = if (last != null && last.elapsedNow() < STORY_SKIP_REPEAT_WINDOW) storySkipsInARow + 1 else 0
+            storyLastSkipAt = TimeSource.Monotonic.markNow()
+
+            if (storySkipsInARow >= 1) {
+                storyTrace("SKIP did nothing: picking a choice")
+                storySkipsInARow = 0
+                storyLastSkipAt = null
+                locations.storyChoiceClick.click()
+                1.seconds.wait()
+                return
+            }
+        }
+
         locations.menuStorySkipClick.click()
         0.5.seconds.wait()
         locations.menuStorySkipYesClick.click()
@@ -1081,6 +1103,7 @@ class AutoBattle @Inject constructor(
         val STORY_NEXT_GIVE_UP = 20.seconds
         val STORY_QUEST_SELECT_GRACE = 8.seconds
         val STORY_BACK_AFTER = 8.seconds
+        val STORY_SKIP_REPEAT_WINDOW = 5.seconds
         // Decide / Battle Start: found twice this far apart, moved at most this much (1440p)
         val STORY_BUTTON_SETTLE = 0.8.seconds
         const val STORY_BUTTON_MAX_MOVE = 8
