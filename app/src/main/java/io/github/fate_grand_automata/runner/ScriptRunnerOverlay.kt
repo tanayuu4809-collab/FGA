@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.runner
 
+import android.widget.Toast
 import android.annotation.SuppressLint
 import android.app.Service
 import android.graphics.PixelFormat
@@ -107,6 +108,7 @@ class ScriptRunnerOverlay @Inject constructor(
     private var shown = false
 
     fun show() {
+        Timber.i("Play button: show (shown=$shown, canDrawOverlays=${Settings.canDrawOverlays(service)})")
         if (!shown && Settings.canDrawOverlays(service)) {
             restorePlayButtonLocation()
 
@@ -119,6 +121,7 @@ class ScriptRunnerOverlay @Inject constructor(
                 // and some ROMs reject the window for their own reasons. Either way it isn't
                 // worth taking the service down over.
                 Timber.e(e, "Failed to add the play button overlay")
+                Toast.makeText(service, "FGA: play button failed: ${e.message}", Toast.LENGTH_LONG).show()
                 highlightManager.hide()
                 return
             }

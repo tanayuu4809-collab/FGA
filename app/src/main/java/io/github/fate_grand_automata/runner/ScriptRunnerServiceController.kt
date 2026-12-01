@@ -102,6 +102,10 @@ class ScriptRunnerServiceController @Inject constructor(
         }
 
         val willAskForToken = prefs.wantsMediaProjectionToken && !hasMediaProjectionToken
+        Timber.i(
+            "Service start: token=$hasMediaProjectionToken, wantsToken=${prefs.wantsMediaProjectionToken}, " +
+                    "gameAreaMode=${prefsCore.gameAreaMode.get()}, metrics=${displayHelper.metrics.let { "${it.widthPixels}x${it.heightPixels}" }}"
+        )
 
         if (!willAskForToken) {
             if (shouldDisplayPlayButton()) {
@@ -145,6 +149,7 @@ class ScriptRunnerServiceController @Inject constructor(
     }
 
     fun onNewMediaProjectionToken() {
+        Timber.i("New MediaProjection token")
         // We came up without a token, so the service is only running as specialUse. Android 14+
         // wants the mediaProjection type active before getMediaProjection() is called, and now
         // that consent has been granted we're allowed to add it.

@@ -275,6 +275,10 @@ private fun MainScreenContent(
 
                         HorizontalDivider()
 
+                        ShareLogsPreference()
+
+                        HorizontalDivider()
+
                         Preference(
                             title = stringResource(R.string.p_battle_config),
                             summary = stringResource(R.string.p_battle_config_summary),

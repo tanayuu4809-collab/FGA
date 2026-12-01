@@ -19,6 +19,7 @@ class AutomataApplication : Application() {
 
     private fun initLogging() {
         Timber.plant(FgaTree())
+        Timber.plant(LogBuffer.Tree())
     }
 
     private class FgaTree : Timber.DebugTree() {
