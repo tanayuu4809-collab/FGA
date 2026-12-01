@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.prefs
 
+import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import io.github.fate_grand_automata.prefs.core.CompletedRunsHolder
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.map
@@ -73,6 +74,8 @@ class PreferencesImpl @Inject constructor(
     override val storyScanInterval by prefs.storyScanInterval.map { (it * 100).milliseconds }
 
     override val storyFastStart by prefs.storyFastStart
+
+    override val isSplitScreen get() = prefs.gameAreaMode.get() == GameAreaMode.Split
 
     override val withdrawEnabled by prefs.withdrawEnabled
 

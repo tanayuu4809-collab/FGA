@@ -9,6 +9,11 @@ interface IScriptAreaTransforms {
     val isWide: Boolean
     val gameServer: GameServer
     val canLongSwipe: Boolean
+
+    /**
+     * FGO runs in a split screen window, stretched back to its own landscape screen.
+     */
+    val isSplitScreen: Boolean
     fun Location.xFromCenter(): Location
     fun Region.xFromCenter(): Region
     fun Location.xFromRight(): Location

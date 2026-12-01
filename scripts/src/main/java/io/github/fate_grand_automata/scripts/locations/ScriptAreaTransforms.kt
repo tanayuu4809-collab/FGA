@@ -29,6 +29,8 @@ class ScriptAreaTransforms @Inject constructor(
 
     override val canLongSwipe = platformImpl.canLongSwipe
 
+    override val isSplitScreen = prefs.isSplitScreen
+
     override fun Location.xFromCenter() =
         this + Location(scriptArea.center.x, 0)
 

@@ -16,6 +16,11 @@ interface IPreferences {
     var storyMode: Boolean
     val storyScanInterval: Duration
     val storyFastStart: Boolean
+
+    /**
+     * FGO runs in a split screen window (GameAreaMode.Split in the app).
+     */
+    val isSplitScreen: Boolean
     val withdrawEnabled: Boolean
     val stopOnCEGet: Boolean
     val stopOnFirstClearRewards: Boolean
