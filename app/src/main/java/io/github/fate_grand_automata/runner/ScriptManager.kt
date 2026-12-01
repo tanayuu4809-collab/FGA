@@ -415,6 +415,18 @@ class ScriptManager @Inject constructor(
             return
         }
 
+        val metrics = context.resources.displayMetrics
+        val isPortrait = metrics.heightPixels > metrics.widthPixels
+        if (isPortrait && prefsCore.gameAreaMode.get() !in listOf(GameAreaMode.Split, GameAreaMode.Duo)) {
+            scope.launch {
+                messageBox.show(
+                    context.getString(R.string.p_game_area_mode),
+                    context.getString(R.string.split_screen_mode_needed)
+                )
+            }
+            return
+        }
+
         if (prefsCore.gameAreaMode.get() == GameAreaMode.Split) {
             // What the game area will be for this run, so a wrong one is visible right away
             val bounds = TapperService.instance?.findFgoWindowBounds()

@@ -138,9 +138,10 @@ class ScriptRunnerServiceController @Inject constructor(
 
         Timber.v(if (isLandscape) "LANDSCAPE" else "PORTRAIT")
 
-        // Hide overlay in Portrait orientation (unless Surface Duo, or FGO is in a split screen
-        // window, which is landscape inside a portrait screen)
-        return isLandscape || prefsCore.gameAreaMode.get() in listOf(GameAreaMode.Duo, GameAreaMode.Split)
+        // Upstream hides the play button in portrait. This fork keeps it: on a SHARK 9, FGO runs
+        // in a split screen window inside a portrait screen. ScriptManager refuses to start in
+        // portrait unless the game area mode fits.
+        return true
     }
 
     fun onNewMediaProjectionToken() {

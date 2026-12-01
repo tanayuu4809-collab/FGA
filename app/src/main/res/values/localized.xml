@@ -648,4 +648,5 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="split_screen_fgo_window">"Split screen: FGO window %1$s"</string>
     <string name="split_screen_fgo_window_not_found">"Split screen: FGO\'s window not found. Turn FGA\'s accessibility service off and on again, then retry."</string>
     <string name="game_area_mode_changed_restart">"Game area changed. Stop FGA and start it again for screen capture to follow."</string>
+    <string name="split_screen_mode_needed">"The screen is in portrait. To run FGO in a split screen, set More options > Advanced > Game area to \"Split screen\", then stop FGA and start it again."</string>
 </resources>
