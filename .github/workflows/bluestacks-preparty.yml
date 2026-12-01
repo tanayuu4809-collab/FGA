@@ -37,8 +37,11 @@ jobs:
           from pathlib import Path
           s = Path("scripts/src/main/java/io/github/fate_grand_automata/scripts/entrypoints/AutoBattle.kt").read_text()
           wait = s.split("private fun awaitPartyScreen()", 1)[1].split("private fun isInMenu()", 1)[0]
-          assert "PrePartyScreen.OTHER -> recoverUnrecognizedScreen()" in wait
-          assert "skipStory()" in wait and "partyScreenVisible()" in wait
+          import re
+          # The OTHER branch may throttle recovery, but it must still call recoverUnrecognizedScreen().
+          other = re.search(r"PrePartyScreen\.OTHER\s*->\s*\{(.*?)\n\s*\}\n", wait, re.S)
+          assert other and "recoverUnrecognizedScreen()" in other.group(1), "OTHER does not recover"
+          assert "skipStory()" in wait and re.search(r"partyScreenVisible\(", wait), "story skip / party check missing"
           result = s.split("private fun result()", 1)[1].split("private fun isInDropsScreen()", 1)[0]
           assert "times = if (prefs.screenshotBond) 5 else 15" in result
           import subprocess
