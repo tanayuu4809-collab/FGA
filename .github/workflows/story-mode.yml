@@ -2,14 +2,43 @@ name: Story mode APK
 on:
   push:
     branches: [story-mode]
+    # Pushing story-stable-<run number> promotes that build's APK to the stable release
+    tags: ['story-stable-*']
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: story-mode
+  group: story-mode-${{ github.ref_type }}
   cancel-in-progress: true
 jobs:
+  promote:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Copy the build's APK to story-mode-stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run="${GITHUB_REF_NAME#story-stable-}"
+          # Newest attempt of that run, e.g. story-mode-18-2
+          src=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq "[.[] | select(.tag_name | test(\"^story-mode-$run-[0-9]+$\"))][0].tag_name")
+          if [ -z "$src" ] || [ "$src" = "null" ]; then
+            echo "No release for build $run" >&2
+            exit 1
+          fi
+          gh release download "$src" --pattern FGA-STORY-MODE.apk
+          echo "$run" > version.txt
+          if ! gh release view story-mode-stable >/dev/null 2>&1; then
+            gh release create story-mode-stable --target "$GITHUB_SHA" --title "Story mode (stable)" --notes "The stable story mode APK; the in-app updater reads version.txt and FGA-STORY-MODE.apk from here." --prerelease
+          fi
+          gh release upload story-mode-stable FGA-STORY-MODE.apk version.txt --clobber
+          gh release edit story-mode-stable --notes "The stable story mode APK (build $run, from $src); the in-app updater reads version.txt and FGA-STORY-MODE.apk from here."
+
   build:
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

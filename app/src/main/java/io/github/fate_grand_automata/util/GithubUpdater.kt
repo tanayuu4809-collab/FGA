@@ -15,7 +15,8 @@ import java.net.URL
 
 /**
  * Updates this build from the APK that the fork's "Story mode APK" workflow keeps in the
- * `story-mode-latest` release, next to a `version.txt` holding its run number.
+ * `story-mode-stable` or `story-mode-latest` release, next to a `version.txt` holding its run
+ * number.
  *
  * Release downloads go through github.com, not the REST API, whose 60 requests per hour
  * without a login are easily used up on a shared (mobile or emulator) IP and answer 403.
@@ -23,7 +24,7 @@ import java.net.URL
 object GithubUpdater {
     private const val REPO = "tanayuu4809-collab/FGA"
     private const val TAG_PREFIX = "story-mode-"
-    private const val LATEST = "https://github.com/$REPO/releases/download/story-mode-latest"
+    private const val RELEASES = "https://github.com/$REPO/releases/download"
 
     data class Release(val tag: String, val runNumber: Int, val apkUrl: String)
 
@@ -74,15 +75,20 @@ object GithubUpdater {
         error("GitHub: too many redirects")
     }
 
-    suspend fun latest(): Release = withContext(Dispatchers.IO) {
-        val conn = get("$LATEST/version.txt")
+    /**
+     * The newest build of a channel: `story-mode-stable` holds builds promoted by hand,
+     * `story-mode-latest` every build.
+     */
+    suspend fun latest(stable: Boolean): Release = withContext(Dispatchers.IO) {
+        val base = "$RELEASES/" + if (stable) "story-mode-stable" else "story-mode-latest"
+        val conn = get("$base/version.txt")
         val run = try {
             conn.inputStream.bufferedReader().use { it.readText() }.trim().toInt()
         } finally {
             conn.disconnect()
         }
 
-        Release("$TAG_PREFIX$run", run, "$LATEST/FGA-STORY-MODE.apk")
+        Release("$TAG_PREFIX$run", run, "$base/FGA-STORY-MODE.apk")
     }
 
     private fun updateFile(context: Context) =
