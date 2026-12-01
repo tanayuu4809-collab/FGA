@@ -6,6 +6,8 @@ import io.github.lib_automata.Region
 import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.Size
 import timber.log.Timber
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Turns captures of the real, portrait screen into captures of the virtual landscape screen FGO
@@ -20,8 +22,17 @@ class SplitScreenshotService(
 ) : ScreenshotService {
     private var warnedMissing = false
 
+    private var lastRefresh = TimeSource.Monotonic.markNow()
+
     override fun takeScreenshot(): Pattern {
         val screenshot = original.takeScreenshot()
+
+        // FGO can move while a run goes on, e.g. when the other app changes and the divider
+        // with it; and if it wasn't found, keep looking
+        if (splitScreen.fgoContent == null || lastRefresh.elapsedNow() > 3.seconds) {
+            splitScreen.refresh()
+            lastRefresh = TimeSource.Monotonic.markNow()
+        }
         val content = splitScreen.fgoContent
 
         val crop = if (content == null) {

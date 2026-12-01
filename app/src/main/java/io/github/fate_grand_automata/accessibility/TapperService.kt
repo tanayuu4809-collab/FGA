@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,8 @@ import timber.log.Timber
 class TapperService : AccessibilityService() {
     companion object {
         private val mServiceStarted = mutableStateOf(false)
+
+        private val FGO_TITLE = Regex("Fate|FGO|グランドオーダー|命運|페이트", RegexOption.IGNORE_CASE)
         val serviceStarted: State<Boolean> = mServiceStarted
 
         var instance: TapperService? = null
@@ -89,17 +92,11 @@ class TapperService : AccessibilityService() {
      */
     fun findFgoContentBounds(): Rect? =
         try {
-            windows.firstNotNullOfOrNull { window ->
-                val root = window.root ?: return@firstNotNullOfOrNull null
-                val packageName = root.packageName?.toString()
-                if (packageName == null || GameServers.fromPackageName(packageName) == null) {
-                    return@firstNotNullOfOrNull null
-                }
-
-                val surface = findSurface(root, depth = 0)
-                val rootBounds = Rect().also { root.getBoundsInScreen(it) }
+            findFgoWindow()?.let { (window, root) ->
+                val surface = root?.let { findSurface(it, depth = 0) }
+                val rootBounds = root?.let { Rect().also { r -> it.getBoundsInScreen(r) } }
                 val windowBounds = Rect().also { window.getBoundsInScreen(it) }
-                Timber.i("FGO window $windowBounds, content $rootBounds, surface $surface")
+                Timber.v("FGO window $windowBounds, content $rootBounds, surface $surface")
 
                 listOfNotNull(surface, rootBounds, windowBounds).firstOrNull { !it.isEmpty }
             }
@@ -109,15 +106,49 @@ class TapperService : AccessibilityService() {
         }
 
     /**
+     * The server of the FGO window on screen, for when no FGO window event was seen since FGA
+     * started: in a split screen FGO can stay on screen the whole time and never send one.
+     */
+    fun findFgoServerOnScreen(): GameServer? =
+        try {
+            findFgoWindow()?.second?.packageName?.toString()
+                ?.let { GameServers.fromPackageName(it) }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to read the FGO window")
+            null
+        }
+
+    /**
+     * FGO's window and its root node. The root's package name identifies the app; when the root
+     * can't be read, the window title is tried. The root is null then.
+     */
+    private fun findFgoWindow(): Pair<AccessibilityWindowInfo, AccessibilityNodeInfo?>? {
+        val all = windows
+        all.forEach { window ->
+            val root = window.root ?: return@forEach
+            val packageName = root.packageName?.toString() ?: return@forEach
+            if (GameServers.fromPackageName(packageName) != null) {
+                return window to root
+            }
+        }
+
+        return all
+            .firstOrNull { window ->
+                window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        window.title?.toString()?.let { FGO_TITLE.containsMatchIn(it) } == true
+            }
+            ?.also { Timber.i("FGO window found by its title: ${it.title}") }
+            ?.let { it to null }
+            .also { if (it == null) Timber.w("FGO window not found among ${all.map { w -> w.title }}") }
+    }
+
+    /**
      * Whether FGO's window has input focus; null when its window isn't found. In a split screen,
      * touching the other app (or FGA's own dialogs) takes focus away from FGO.
      */
     fun isFgoFocused(): Boolean? =
         try {
-            windows.firstOrNull { window ->
-                window.root?.packageName?.toString()
-                    ?.let { GameServers.fromPackageName(it) } != null
-            }?.isFocused
+            findFgoWindow()?.first?.isFocused
         } catch (e: Exception) {
             Timber.e(e, "Failed to read FGO's window focus")
             null

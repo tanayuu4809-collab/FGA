@@ -49,9 +49,12 @@ class SplitScreen @Inject constructor(
      * Looks FGO up again; call when a run starts, the window may have moved since.
      */
     fun refresh(): Rect? {
-        fgoContent = TapperService.instance?.findFgoContentBounds()
-        Timber.i("Split screen: FGO content $fgoContent, virtual screen $virtualSize")
-        return fgoContent
+        val found = TapperService.instance?.findFgoContentBounds()
+        if (found != fgoContent) {
+            Timber.i("Split screen: FGO content $found (was $fgoContent), virtual screen $virtualSize")
+        }
+        fgoContent = found
+        return found
     }
 
     /**

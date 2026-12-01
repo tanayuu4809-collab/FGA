@@ -365,7 +365,7 @@ class ScriptManager @Inject constructor(
         val server = prefsCore.gameServerRaw.get()
 
         if (server == PrefsCore.GAME_SERVER_AUTO_DETECT) {
-            val detected = TapperService.instance?.detectedFgoServer
+            val detected = TapperService.instance?.let { it.detectedFgoServer ?: it.findFgoServerOnScreen() }
                 ?: return false
 
             Timber.d("Using auto-detected Game Server: $detected")
