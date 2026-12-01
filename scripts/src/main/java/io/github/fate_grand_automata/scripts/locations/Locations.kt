@@ -145,6 +145,12 @@ class Locations @Inject constructor(
     val storyRecoverRegion = Region(-700, 700, 1400, 700).xFromCenter()
 
     /**
+     * Story mode: the diamond X closing large notices (feature unlocks, chapter openings,
+     * tutorials) in the top-right corner.
+     */
+    val storyNoticeCloseRegion = Region(-200, 0, 200, 180).xFromRight()
+
+    /**
      * Story mode: "Close" on the repeat dialog, mirrored from [continueRegion].
      */
     val storyRepeatCloseRegion = Region(-920, 1000, 800, 300).xFromCenter()

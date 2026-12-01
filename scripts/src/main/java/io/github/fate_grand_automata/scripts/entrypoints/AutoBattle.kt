@@ -199,6 +199,7 @@ class AutoBattle @Inject constructor(
         // if the validator function evaluates to true, the associated action function is called
         val screens: Map<() -> Boolean, () -> Unit> = mapOf(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
+            { isStoryNotice() } to { closeStoryNotice() },
             // before isInMenu: the MENU button stays visible behind this dialog
             { isStoryQuestStartConfirm() } to {
                 storyTrace("Start (main loop)")
@@ -819,6 +820,18 @@ class AutoBattle @Inject constructor(
     }
 
     private fun Double.fmt() = "%.2f".format(this)
+
+    private fun isStoryNotice() =
+        prefs.storyMode &&
+                locations.storyNoticeCloseRegion.exists(images[Images.StoryNoticeClose], similarity = STORY_BUTTON_SIMILARITY)
+
+    private fun closeStoryNotice() {
+        val close = locations.storyNoticeCloseRegion.find(images[Images.StoryNoticeClose], STORY_BUTTON_SIMILARITY)
+            ?: return
+        storyTrace("Notice: X ${close.score.fmt()}")
+        close.region.click()
+        1.seconds.wait()
+    }
 
     private fun isStoryQuestStartConfirm() =
         prefs.storyMode && locations.storyQuestStartRegion.exists(images[Images.StoryQuestStart], similarity = STORY_BUTTON_SIMILARITY)
