@@ -106,3 +106,22 @@ jobs:
             gh release create story-mode-latest --target "$GITHUB_SHA" --title "Story mode (latest)" --notes "Always the newest story mode APK; the in-app updater reads version.txt and FGA-STORY-MODE.apk from here." --prerelease
           fi
           gh release upload story-mode-latest FGA-STORY-MODE.apk FGA-STORY-MODE-arm64.apk FGA-STORY-MODE-x86_64.apk version.txt --clobber
+      - name: Publish the phone APK on the apk branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Release downloads redirect to a signed storage URL, which some phones fail to
+          # follow. raw.githubusercontent.com serves branch files directly; files over 100 MB
+          # aren't allowed, so only the arm64 APK (~77 MB) goes there. A single commit,
+          # force-pushed, so the branch doesn't pile up old APKs.
+          mkdir apk-branch
+          cp FGA-STORY-MODE-arm64.apk apk-branch/
+          echo "$GITHUB_RUN_NUMBER" > apk-branch/version.txt
+          cd apk-branch
+          git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add .
+          git commit -q -m "Story mode build $GITHUB_RUN_NUMBER (arm64)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/apk
