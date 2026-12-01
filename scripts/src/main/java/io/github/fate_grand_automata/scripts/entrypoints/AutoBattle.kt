@@ -254,7 +254,8 @@ class AutoBattle @Inject constructor(
                 recoverFromUnknownStoryScreen()
             }
 
-            0.5.seconds.wait()
+            // Story mode trades reaction time for a lighter load: every pass takes a screenshot
+            (if (prefs.storyMode) 1.seconds else 0.5.seconds).wait()
         }
     }
 

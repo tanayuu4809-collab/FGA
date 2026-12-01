@@ -101,7 +101,8 @@ class Locations @Inject constructor(
     /**
      * Story mode: the NEXT label floats above the next main-story node on the chapter map.
      */
-    val storyNextSearchRegion = scriptArea
+    // The node is drawn below NEXT, so a NEXT in the bottom fifth would point off screen
+    val storyNextSearchRegion = scriptArea.copy(height = scriptArea.height * 4 / 5)
 
     /**
      * Story mode: "Start" / "Start Quest" on the confirmation that some story quests show
