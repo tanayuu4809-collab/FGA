@@ -867,6 +867,32 @@ class AutoBattle @Inject constructor(
         } else STORY_BUTTON_SIMILARITY
     }
 
+    private fun battleStartScore(): Double =
+        locations.storyPartyButtonRegion.find(images[Images.PartyBattleStart], STORY_TRACE_SIMILARITY)
+            ?.score ?: 0.0
+
+    /**
+     * The toolbar's auto formation dialog has defeated the template on the user's emulator
+     * (photos only, no capture to cut a better one from). FGA opened it itself, so when the
+     * template misses but the screen behind got dimmed, as dialogs do, its "Auto-form" button
+     * is tapped where it sits in the three photos. Without that dimming nothing is tapped: the
+     * spot is a party slot when no dialog is open.
+     */
+    private fun acceptToolbarAutoFormationBlind(undimmedBattleStart: Double) {
+        if (useSameSnapIn { storyPartyDialog() } == StoryPartyDialog.AutoFormation) return
+
+        val dimmed = battleStartScore()
+        val dialogUp = undimmedBattleStart - dimmed >= STORY_DIMMED_DROP
+        storyTrace("Toolbar Auto-form: template missed, Battle Start ${undimmedBattleStart.fmt()} -> ${dimmed.fmt()}, dialog ${if (dialogUp) "up" else "not seen"}")
+
+        if (dialogUp) {
+            locations.storyToolbarAutoFormationAcceptClick.click()
+            storyToolbarAutoFormAt = null
+            storyPartyStartPending = true
+            2.seconds.wait()
+        }
+    }
+
     private fun traceAutoFormationScore() {
         val best = locations.storyAutoFormationRegion
             .find(images[Images.StoryAutoFormation], STORY_TRACE_SIMILARITY)
@@ -924,10 +950,12 @@ class AutoBattle @Inject constructor(
                         storyBattleStartAt = null
                         storyAutoFormations++
                         storyTrace("Conditions not met: toolbar Auto-form ($storyAutoFormations)")
+                        val undimmed = battleStartScore()
                         locations.storyAutoFormationToolbarClick.click()
                         storyToolbarAutoFormAt = TimeSource.Monotonic.markNow()
                         2.seconds.wait()
                         traceAutoFormationScore()
+                        acceptToolbarAutoFormationBlind(undimmed)
                     }
 
                     quietSince = TimeSource.Monotonic.markNow()
@@ -1120,6 +1148,8 @@ class AutoBattle @Inject constructor(
         const val STORY_QUEST_START_SIMILARITY = 0.6
         // Best false match of the Auto-form template over the reference screenshots is 0.50
         const val STORY_EXPECTED_AUTO_FORM_SIMILARITY = 0.6
+        // Battle Start scores 1.0 on the bare party screen, 0.82-0.93 dimmed behind a dialog
+        const val STORY_DIMMED_DROP = 0.04
         // Lowest score the trace reports
         const val STORY_TRACE_SIMILARITY = 0.4
     }

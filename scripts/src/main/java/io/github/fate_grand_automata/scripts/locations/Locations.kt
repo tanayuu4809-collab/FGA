@@ -140,6 +140,12 @@ class Locations @Inject constructor(
     val storyAutoFormationToolbarClick = Location(600, 1365)
 
     /**
+     * Story mode: "Auto-form" on the dialog the toolbar's Auto-form opens, as measured on three
+     * photos of it (y 1122-1138 at 1440p; the button is about 70 high).
+     */
+    val storyToolbarAutoFormationAcceptClick = Location(565, 1132).xFromCenter()
+
+    /**
      * Story mode: where to look for Close / OK on a screen none of the handlers knows.
      */
     val storyRecoverRegion = Region(-700, 700, 1400, 700).xFromCenter()
