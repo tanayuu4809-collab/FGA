@@ -28,6 +28,7 @@ import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.dagger.ScriptScope
 import io.github.lib_automata.size
 import javax.inject.Inject
+import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.TimeSource
@@ -784,15 +785,48 @@ class AutoBattle @Inject constructor(
             }
     }
 
-    private fun pressStoryPartyButton() {
-        val (image, button) = useSameSnapIn { storyPartyButton() } ?: return
+    /**
+     * Presses Decide or Battle Start once the screen has settled, and checks it took.
+     *
+     * FGO ignores taps while a screen is still fading in or loading, even with the button
+     * already drawn. So the button has to be found twice, in the same place, a moment apart.
+     * A press that took makes the button go away; waiting for that also keeps a second press
+     * from landing on the loading screen behind it. A press that didn't take leaves the button,
+     * and the next pass presses again.
+     *
+     * @return whether a button was pressed
+     */
+    private fun pressStoryPartyButton(): Boolean {
+        val (firstImage, first) = useSameSnapIn { storyPartyButton() } ?: return false
+
+        STORY_BUTTON_SETTLE.wait()
+        val (image, button) = useSameSnapIn { storyPartyButton() } ?: return false
+        val moved = (button.region.center.x - first.region.center.x).absoluteValue +
+                (button.region.center.y - first.region.center.y).absoluteValue
+        if (image != firstImage || moved > STORY_BUTTON_MAX_MOVE) {
+            storyTrace("$image still moving, waiting")
+            return false
+        }
+
         storyTrace("$image ${button.score.fmt()}, pressing")
         storyPartyStartPending = false
         button.region.click()
         if (image == Images.PartyBattleStart) {
             storyBattleStartAt = TimeSource.Monotonic.markNow()
         }
-        2.seconds.wait()
+
+        val tookEffect = locations.storyPartyButtonRegion.waitVanish(
+            images[image],
+            STORY_BUTTON_TAKE_EFFECT,
+            STORY_BUTTON_SIMILARITY
+        )
+        if (tookEffect) {
+            // Let the next screen come up before anything else looks at it
+            1.seconds.wait()
+        } else {
+            storyTrace("$image didn't take, pressing again next pass")
+        }
+        return true
     }
 
     private enum class StoryPartyDialog { AutoFormation, Notice }
@@ -958,8 +992,12 @@ class AutoBattle @Inject constructor(
 
         partySelection.selectParty()
 
-        locations.menuStartQuestClick.click()
-        storyBattleStartAt = TimeSource.Monotonic.markNow()
+        // Story mode presses the button it can see, once settled, and checks it took; the
+        // main loop retries if it didn't. Elsewhere, the stock blind tap.
+        if (!(prefs.storyMode && pressStoryPartyButton())) {
+            locations.menuStartQuestClick.click()
+            storyBattleStartAt = TimeSource.Monotonic.markNow()
+        }
 
         2.seconds.wait()
 
@@ -1020,6 +1058,10 @@ class AutoBattle @Inject constructor(
         val STORY_NEXT_GIVE_UP = 20.seconds
         val STORY_QUEST_SELECT_GRACE = 8.seconds
         val STORY_BACK_AFTER = 8.seconds
+        // Decide / Battle Start: found twice this far apart, moved at most this much (1440p)
+        val STORY_BUTTON_SETTLE = 0.8.seconds
+        const val STORY_BUTTON_MAX_MOVE = 8
+        val STORY_BUTTON_TAKE_EFFECT = 5.seconds
         const val STORY_MAX_BACK_PRESSES = 2
         val STORY_UNKNOWN_SCREEN_WAIT = 8.seconds
         // Battle Start can be pressed from startQuest(), which then waits ~7 s more
