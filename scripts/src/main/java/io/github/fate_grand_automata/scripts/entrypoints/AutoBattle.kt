@@ -289,8 +289,10 @@ class AutoBattle @Inject constructor(
         showRefillsAndRunsMessage()
 
         // Click uppermost quest
-        storyTrace("Picking the uppermost quest")
-        locations.menuSelectQuestClick.click()
+        if (prefs.storyMode) {
+            storyTrace("Picking the uppermost quest")
+            locations.storyQuestPickClick.click()
+        } else locations.menuSelectQuestClick.click()
 
         afterSelectingQuest()
     }

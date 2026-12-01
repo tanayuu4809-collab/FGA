@@ -55,6 +55,12 @@ class Locations @Inject constructor(
 
     val menuStorySkipYesClick = Location(320, 1100).xFromCenter()
 
+    /**
+     * Story mode: the uppermost quest's title row. [menuSelectQuestClick] lands on the reward
+     * item icon of story quest banners, which shows the item instead of picking the quest.
+     */
+    val storyQuestPickClick = Location(-693, 280).xFromRight()
+
     val retryRegion = Region(20, 1000, 700, 300).xFromCenter()
 
     val staminaScreenRegion = Region(-680, 200, 300, 300).xFromCenter()
