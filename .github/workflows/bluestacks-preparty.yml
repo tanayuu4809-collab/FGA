@@ -50,7 +50,7 @@ jobs:
           PY
       - name: Compile, unit tests and debug APK for x86/ARM emulators
         env:
-          FGA_VERSION_CODE: ${{ 1000 + github.run_number }}
+          FGA_VERSION_CODE: '100${{ github.run_number }}'
           FGA_VERSION_NAME: bluestacks-preparty-${{ github.run_number }}
         run: |
           set -euo pipefail
