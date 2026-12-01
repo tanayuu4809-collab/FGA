@@ -315,13 +315,28 @@ class AutoBattle @Inject constructor(
         return Regex("""L[1I]M[1I]TED""", RegexOption.IGNORE_CASE).containsMatchIn(header)
     }
 
-    private enum class PrePartyScreen { STORY_SKIP, PARTY, CLOSE, OTHER, SKIPPED }
+    private enum class PrePartyScreen { STORY_SKIP, PARTY, SPECIAL, CLOSE, OTHER, SKIPPED }
 
     // A modal can leave LIMITED/the selected party dot visible underneath.
     // Search the actual close button before accepting the background as ready.
     // Also accepts the 自動編成の実行確認 dialog by pressing "自動編成する".
     private var lastPopupWideAt = 0L
     private var lastPopupFromWide = false
+    // Special (Mictlan-style) party screens: the bottom-row 自動編成 button is pressed at
+    // most once per quest start (reset in support()).
+    private var specialAutoPartyDone = false
+
+    // STARTING ONLY / SOLO / PAIR banners only exist on special party screens, which have
+    // no party-number dots and no LIMITED header, so the normal party checks never match.
+    private fun specialPartyBanner(): Boolean =
+        locations.specialPartyBannerRegion.find(
+            listOf(
+                images[Images.PartyBannerStartingOnly],
+                images[Images.PartyBannerSolo],
+                images[Images.PartyBannerPair]
+            ),
+            similarity = 0.90
+        ) != null
 
     // Fast path: both buttons sit at fixed positions, so only a small window around
     // each expected position is matched every frame. The old wide search for 閉じる
@@ -334,6 +349,9 @@ class AutoBattle @Inject constructor(
         stage("autoParty") {
             locations.autoPartyConfirmRegion
                 .find(images[Images.AutoPartyConfirm], similarity = 0.85)
+        }?.let { return it }
+        stage("autoRun") {
+            locations.autoPartyRunRegion.find(images[Images.AutoPartyRun], similarity = 0.90)
         }?.let { return it }
         if (!allowWide) return null
         lastPopupWideAt = System.nanoTime()
@@ -376,6 +394,7 @@ class AutoBattle @Inject constructor(
         var partySince = 0L
         var partyFrames = 0
         var lastRecoverAt = 0L
+        var autoPressedAt = 0L
         lastPartyOcrAt = 0L
         lastPopupWideAt = 0L
         unknownPollCount = 0
@@ -389,12 +408,23 @@ class AutoBattle @Inject constructor(
             // OCR fallback runs at most every 0.6 s; popup/party-dot checks run every frame.
             val allowOcr = lastPartyOcrAt == 0L || loopStart - lastPartyOcrAt >= 600_000_000L
             val allowWide = lastPopupWideAt == 0L || loopStart - lastPopupWideAt >= 1_500_000_000L
+            var autoBtn: Match? = null
             val (popup, screen) = useSameSnapIn {
                 if (timingLog) timing.append("snap=").append(elapsedMs(loopStart)).append("ms ")
                 val close = prePartyPopupButton(allowWide)
                 close to when {
                     close != null -> PrePartyScreen.CLOSE
                     stage("skip") { needsToStorySkip() } -> PrePartyScreen.STORY_SKIP
+                    stage("banner") { specialPartyBanner() } -> {
+                        // Enabled (blue) 自動編成 button; the greyed-out one scores ~0.76-0.84.
+                        if (!specialAutoPartyDone) {
+                            autoBtn = stage("autoBtn") {
+                                locations.autoPartyButtonRegion
+                                    .find(images[Images.AutoPartyButton], similarity = 0.93)
+                            }
+                        }
+                        PrePartyScreen.SPECIAL
+                    }
                     else -> {
                         val party = partyScreenVisible(allowOcr)
                         when {
@@ -408,13 +438,15 @@ class AutoBattle @Inject constructor(
             }
             if (timingLog) {
                 println("FGA-BLUESTACKS: timing await=+${elapsedMs(startedAt)}ms " +
-                    "screen=${if (popup != null) "POPUP" else screen} loop=${elapsedMs(loopStart)}ms $timing")
+                    "screen=${if (popup != null) "POPUP" else screen}" +
+                    "${if (screen == PrePartyScreen.SPECIAL) " autoBtn=" + (if (autoBtn != null) "ENABLED" else "none/greyed/done") else ""} loop=${elapsedMs(loopStart)}ms $timing")
             }
             if (popup != null) {
                 partySince = 0L
                 partyFrames = 0
-                if (popupTaps >= 3) {
-                    error("BLUESTACKS: pre-party popup remains after 3 close attempts")
+                // 編成条件 + 実行確認 + (自動編成 button's) 自動編成 dialog = up to 3 per start.
+                if (popupTaps >= 5) {
+                    error("BLUESTACKS: pre-party popup remains after 5 close attempts")
                 }
                 popupTaps++
                 println("FGA-BLUESTACKS: pre-party popup close attempt $popupTaps at ${popup.region.center} " +
@@ -433,12 +465,29 @@ class AutoBattle @Inject constructor(
 
             var advanced = false
             when (screen) {
-                PrePartyScreen.PARTY -> {
-                    if (partySince == 0L) partySince = loopStart
-                    partyFrames++
-                    if (partyFrames >= 2 && elapsedMs(partySince) >= 800) {
-                        println("FGA-BLUESTACKS: party confirmed +${elapsedMs(startedAt)}ms after await start")
-                        return
+                PrePartyScreen.PARTY, PrePartyScreen.SPECIAL -> {
+                    val btn = autoBtn
+                    if (screen == PrePartyScreen.SPECIAL && btn != null && !specialAutoPartyDone) {
+                        // Enabled 自動編成 button: press it once; the dialog that follows is
+                        // handled by the popup branch above. Never confirm the party meanwhile.
+                        specialAutoPartyDone = true
+                        autoPressedAt = System.nanoTime()
+                        // Button centre is (+114, +30) script units from the template's top-left.
+                        val tap = Location(btn.region.x + 114, btn.region.y + 30)
+                        println("FGA-BLUESTACKS: special party: tap 自動編成 button at $tap")
+                        tap.click()
+                        partySince = 0L
+                        partyFrames = 0
+                        idleSince = System.nanoTime()
+                        advanced = true
+                    } else {
+                        if (partySince == 0L) partySince = loopStart
+                        partyFrames++
+                        val autoSettled = autoPressedAt == 0L || elapsedMs(autoPressedAt) >= 1500
+                        if (partyFrames >= 2 && elapsedMs(partySince) >= 800 && autoSettled) {
+                            println("FGA-BLUESTACKS: party confirmed +${elapsedMs(startedAt)}ms after await start")
+                            return
+                        }
                     }
                 }
                 // No information this frame (OCR throttled): keep the hold state.
@@ -707,6 +756,7 @@ class AutoBattle @Inject constructor(
         if (!isContinuing) {
             // A new quest can have story screens before party confirmation.
             storySkipPossible = true
+            specialAutoPartyDone = false
             awaitPartyScreen()
             startQuest()
             // Short settle time; the main loop will recognize post-battle screens.

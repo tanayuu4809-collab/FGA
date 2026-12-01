@@ -103,5 +103,13 @@ enum class Images(val path: String) {
     BondCeEffectNP("bond_ce_effect_np.png"),
     CommandSpell("command_spell.png"),
     Cancel("cancel.png"),
-    AutoPartyConfirm("auto_party_confirm.png")
+    AutoPartyConfirm("auto_party_confirm.png"),
+    // "自動編成" dialog opened from the party screen's bottom-row button (larger button text)
+    AutoPartyRun("auto_party_run.png"),
+    // Bottom-row "自動編成" button in its enabled (blue) state
+    AutoPartyButton("auto_party_button.png"),
+    // Header banners of special (Mictlan-style) party screens
+    PartyBannerStartingOnly("party_banner_starting_only.png"),
+    PartyBannerSolo("party_banner_solo.png"),
+    PartyBannerPair("party_banner_pair.png")
 }

@@ -104,6 +104,14 @@ class Locations @Inject constructor(
     // whole lower half of the screen. Resolution scaling is done by the usual script->image
     // transform, as for every other Region.
     val prePartyCloseFixedRegion = Region(-213, 1104, 418, 192).xFromCenter()
+    // "自動編成する" of the "自動編成" dialog (opened by the bottom-row button): its text is
+    // larger than in the 実行確認 dialog, so it has its own template. Button centre is
+    // about (1860, 1120) in script units; window adds ~+-60 x / +-40 y tolerance.
+    val autoPartyRunRegion = Region(312, 1050, 536, 142).xFromCenter()
+    // Window for the header banner (STARTING ONLY / SOLO / PAIR) of special party screens.
+    val specialPartyBannerRegion = Region(-440, 30, 880, 120).xFromCenter()
+    // Window (+-60 x / +-24 y tolerance) around the bottom-row "自動編成" button template.
+    val autoPartyButtonRegion = Region(-860, 1300, 520, 120).xFromCenter()
     
     val partySelectionArray: List<Location> = (0..14).map {
         // Party 8 is on the center
