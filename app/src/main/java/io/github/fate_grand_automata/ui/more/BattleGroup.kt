@@ -43,6 +43,14 @@ fun LazyListScope.battleGroup(
     }
 
     item {
+        prefs.storyMode.SwitchPreference(
+            title = stringResource(R.string.p_story_mode),
+            summary = stringResource(R.string.p_story_mode_summary),
+            icon = icon(Icons.Default.FastForward)
+        )
+    }
+
+    item {
         prefs.withdrawEnabled.SwitchPreference(
             title = stringResource(R.string.p_enable_withdraw),
             icon = icon(R.drawable.ic_exit_run)

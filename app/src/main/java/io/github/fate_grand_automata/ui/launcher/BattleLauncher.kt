@@ -225,6 +225,32 @@ fun battleLauncher(
         ) {
             item {
                 Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { storyMode = !storyMode }
+                ) {
+                    Checkbox(
+                        checked = storyMode,
+                        onCheckedChange = { storyMode = it },
+                        modifier = Modifier
+                            .alpha(if (storyMode) 1f else 0.7f)
+                            .padding(end = 5.dp)
+                    )
+
+                    Text(
+                        stringResource(R.string.p_story_mode),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (storyMode) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            }
+
+            item {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -289,25 +315,6 @@ fun battleLauncher(
 
                     Text(
                         stringResource(R.string.p_wait_ap_regen_text),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clickable { storyMode = !storyMode }
-                ) {
-                    Checkbox(
-                        checked = storyMode,
-                        onCheckedChange = { storyMode = it },
-                        modifier = Modifier
-                            .alpha(if (storyMode) 1f else 0.7f)
-                            .padding(end = 5.dp)
-                    )
-
-                    Text(
-                        stringResource(R.string.p_story_mode),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }

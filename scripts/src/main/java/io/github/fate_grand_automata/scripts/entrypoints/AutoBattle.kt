@@ -30,6 +30,7 @@ import io.github.lib_automata.size
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -98,8 +99,13 @@ class AutoBattle @Inject constructor(
 
     private var isQuestClose = false
 
-    // Story mode: consecutive checks of the chapter map that found no NEXT label
-    private var storyNextMisses = 0
+    // Story mode: since when the chapter map has been showing without a NEXT label
+    private var storyNextMissingSince: TimeSource.Monotonic.ValueTimeMark? = null
+    private var storyNextLastMiss: TimeSource.Monotonic.ValueTimeMark? = null
+    // Story mode: index into storyNextRungs of the size NEXT was last found at
+    private var storyNextRung: Int? = null
+    // Story mode: when all sizes were last tried
+    private var storyNextFullScan: TimeSource.Monotonic.ValueTimeMark? = null
 
     override fun script(): Nothing {
         try {
@@ -496,13 +502,13 @@ class AutoBattle @Inject constructor(
     /**
      * The NEXT label is drawn at different sizes: 3D chapter maps (e.g. Lostbelt 7) zoom out
      * to roughly half the size of flat maps, and a template only matches within about 5% of
-     * its own size. So both templates are tried at a ladder of sizes.
+     * its own size. So both templates are tried at a ladder of sizes ("rungs").
      */
-    private val storyNextTemplates: List<Pattern> by lazy {
+    private val storyNextRungs: List<List<Pattern>> by lazy {
         val big = images[Images.StoryNext]
         val small = images[Images.StoryNextSmall]
 
-        (0..16).flatMap { step ->
+        (0..16).map { step ->
             val scale = 0.44 + 0.04 * step
             listOfNotNull(
                 small.resize(small.size * (scale / STORY_NEXT_SMALL_SCALE)),
@@ -511,10 +517,40 @@ class AutoBattle @Inject constructor(
         }
     }
 
-    private fun findStoryNext(): Match? =
-        storyNextTemplates
-            .flatMap { locations.storyNextSearchRegion.findAll(it, STORY_NEXT_SIMILARITY) }
-            .maxByOrNull { it.score }
+    private fun findStoryNextAt(rungs: Iterable<Int>): Pair<Int, Match>? =
+        rungs
+            .flatMap { rung ->
+                storyNextRungs[rung].flatMap { template ->
+                    locations.storyNextSearchRegion
+                        .findAll(template, STORY_NEXT_SIMILARITY)
+                        .map { rung to it }
+                }
+            }
+            .maxByOrNull { (_, match) -> match.score }
+
+    /**
+     * Trying every size is expensive, and the zoom rarely changes within a chapter. So only
+     * the sizes around the last hit are tried, and the full ladder at most every few seconds.
+     * All checks share one screenshot.
+     */
+    private fun findStoryNext(): Match? = useSameSnapIn {
+        val last = storyNextRung
+        val near = last?.let { findStoryNextAt((it - 1).coerceAtLeast(0)..(it + 1).coerceAtMost(storyNextRungs.lastIndex)) }
+        val found = near ?: run {
+            val lastFull = storyNextFullScan
+            if (lastFull != null && lastFull.elapsedNow() < STORY_NEXT_FULL_SCAN_INTERVAL) {
+                null
+            } else {
+                storyNextFullScan = TimeSource.Monotonic.markNow()
+                findStoryNextAt(storyNextRungs.indices)
+            }
+        }
+
+        found?.let { (rung, match) ->
+            storyNextRung = rung
+            match
+        }
+    }
 
     private fun storyNodeTapLocation(next: Match): Location {
         // The node sits about 3.8 heights of the NEXT lettering below its centre, on flat
@@ -531,12 +567,22 @@ class AutoBattle @Inject constructor(
     private fun storyMap() {
         val next = findStoryNext()
         if (next == null) {
-            if (++storyNextMisses >= STORY_NEXT_MAX_MISSES) {
+            // Misses only count while they are back to back: any other screen in between
+            // (a popup, a quest) starts a new window
+            val lastMiss = storyNextLastMiss
+            storyNextLastMiss = TimeSource.Monotonic.markNow()
+            if (lastMiss == null || lastMiss.elapsedNow() > STORY_NEXT_FULL_SCAN_INTERVAL * 2) {
+                storyNextMissingSince = TimeSource.Monotonic.markNow()
+            }
+            val missingSince = storyNextMissingSince ?: return
+            if (missingSince.elapsedNow() > STORY_NEXT_GIVE_UP) {
                 throw BattleExitException(ExitReason.StoryNextNotFound)
             }
+            // Nothing to tap yet; don't spin on the map
+            0.5.seconds.wait()
             return
         }
-        storyNextMisses = 0
+        storyNextMissingSince = null
 
         // The map pans and the label bobs after returning from a quest; let it settle,
         // then re-read the position so the tap lands on the node.
@@ -629,7 +675,7 @@ class AutoBattle @Inject constructor(
         // story_next_small.png was cut from a map drawn at 0.7x the size of story_next.png
         const val STORY_NEXT_SMALL_SCALE = 0.7
         const val STORY_NEXT_TO_NODE_HEIGHTS = 3.8
-        // isInMenu is checked about twice a second, so this is roughly 15 seconds
-        const val STORY_NEXT_MAX_MISSES = 30
+        val STORY_NEXT_FULL_SCAN_INTERVAL = 3.seconds
+        val STORY_NEXT_GIVE_UP = 20.seconds
     }
 }
