@@ -651,4 +651,12 @@
     <string name="update_download_success">"ダウンロード成功。5秒後に再起動します。"</string>
     <string name="wait_ap_regen_toast_message">"AP回復を待っています。 %d 分後に再確認します。"</string>
     <string name="withdraw_disabled">"すべてのサーヴァントが撃破され、動作停止しました。"</string>
+    <string name="p_github_update">"GitHubから更新"</string>
+    <string name="p_github_update_summary">"GitHubのリリースから最新のストーリーモード版APKをダウンロードしてインストールします。インストール済みのビルド：%1$s"</string>
+    <string name="p_github_update_checking">"GitHubを確認しています…"</string>
+    <string name="p_github_update_up_to_date">"すでに最新のビルドです。"</string>
+    <string name="p_github_update_downloading">"ダウンロード中… %1$s"</string>
+    <string name="p_github_update_needs_permission">"FGAにアプリのインストールを許可してから、もう一度押してください。"</string>
+    <string name="p_github_update_launched">"インストール画面を開きました。"</string>
+    <string name="p_github_update_failed">"更新できませんでした：%1$s"</string>
 </resources>

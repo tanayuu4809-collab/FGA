@@ -631,4 +631,12 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="ce_name_sword_saints_of_wandering">Sword Saints of Wandering</string>
     <string name="ce_name_the_chaldean">The Chaldean</string>
     <string name="ce_name_wings_of_manuscript">Wings of Manuscript</string>
+    <string name="p_github_update">"Update from GitHub"</string>
+    <string name="p_github_update_summary">"Downloads the newest story mode APK from the GitHub releases and installs it. Installed build: %1$s"</string>
+    <string name="p_github_update_checking">"Checking GitHub…"</string>
+    <string name="p_github_update_up_to_date">"You already have the newest build."</string>
+    <string name="p_github_update_downloading">"Downloading… %1$s"</string>
+    <string name="p_github_update_needs_permission">"Allow FGA to install apps, then tap again."</string>
+    <string name="p_github_update_launched">"Opened the installer."</string>
+    <string name="p_github_update_failed">"Update failed: %1$s"</string>
 </resources>

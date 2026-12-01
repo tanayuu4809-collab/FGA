@@ -43,6 +43,10 @@ fun LazyListScope.advancedGroup(
     goToFineTune: () -> Unit
 ) {
     item {
+        GithubUpdatePreference()
+    }
+
+    item {
         Preference(
             title = stringResource(R.string.p_fine_tune),
             icon = icon(R.drawable.ic_tune),
