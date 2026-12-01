@@ -667,4 +667,5 @@
     <string name="p_game_area_split">"分割画面（FGOのウィンドウに合わせる）"</string>
     <string name="split_screen_fgo_window">"分割画面：FGOのウィンドウ %1$s"</string>
     <string name="split_screen_fgo_window_not_found">"分割画面：FGOのウィンドウが見つかりません。FGAのユーザー補助を一度オフにしてオンに戻してから、もう一度試してください。"</string>
+    <string name="game_area_mode_changed_restart">"ゲーム領域を変更しました。画面の取り込みに反映するため、FGAを一度停止して開始し直してください。"</string>
 </resources>

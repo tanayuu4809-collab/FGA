@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.runner
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.Dispatchers
 import android.app.Service
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -83,6 +86,17 @@ class ScriptRunnerServiceController @Inject constructor(
                     scope.launch {
                         messageBox.show(title, msg)
                     }
+                }
+            }
+        }
+
+        // The play button depends on the game area mode (split screen shows it in portrait), and
+        // the capture is set up for the mode the service started with
+        scope.launch {
+            prefsCore.gameAreaMode.asFlow().drop(1).collect {
+                withContext(Dispatchers.Main) {
+                    messages.toast(context.getString(R.string.game_area_mode_changed_restart))
+                    onScreenConfigChanged()
                 }
             }
         }
