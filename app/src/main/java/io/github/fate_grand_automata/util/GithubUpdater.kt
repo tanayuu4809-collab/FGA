@@ -9,23 +9,21 @@ import androidx.core.content.FileProvider
 import io.github.fate_grand_automata.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Updates this build from the APKs that the fork's "Story mode APK" workflow publishes as
- * GitHub releases tagged `story-mode-<run number>-<attempt>`.
+ * Updates this build from the APK that the fork's "Story mode APK" workflow keeps in the
+ * `story-mode-latest` release, next to a `version.txt` holding its run number.
+ *
+ * Release downloads go through github.com, not the REST API, whose 60 requests per hour
+ * without a login are easily used up on a shared (mobile or emulator) IP and answer 403.
  */
 object GithubUpdater {
     private const val REPO = "tanayuu4809-collab/FGA"
     private const val TAG_PREFIX = "story-mode-"
+    private const val LATEST = "https://github.com/$REPO/releases/download/story-mode-latest"
 
     data class Release(val tag: String, val runNumber: Int, val apkUrl: String)
 
@@ -46,35 +44,45 @@ object GithubUpdater {
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
-            setRequestProperty("Accept", "application/vnd.github+json")
+            instanceFollowRedirects = false
             setRequestProperty("User-Agent", "FGA-updater")
         }
 
-    suspend fun latest(): Release? = withContext(Dispatchers.IO) {
-        val conn = open("https://api.github.com/repos/$REPO/releases?per_page=30")
-        try {
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) {
-                error("GitHub: HTTP ${conn.responseCode}")
-            }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-
-            Json.parseToJsonElement(body).jsonArray
-                .mapNotNull { element ->
-                    val release = element.jsonObject
-                    val tag = release["tag_name"]?.jsonPrimitive?.content ?: return@mapNotNull null
-                    val run = runNumberOf(tag) ?: return@mapNotNull null
-                    val apk = (release["assets"] as? JsonArray)
-                        ?.map { it as JsonObject }
-                        ?.firstOrNull { it["name"]?.jsonPrimitive?.content?.endsWith(".apk") == true }
-                        ?.get("browser_download_url")?.jsonPrimitive?.content
-                        ?: return@mapNotNull null
-
-                    Release(tag, run, apk)
+    /**
+     * Opens [url], following GitHub's redirects to its storage host. The caller disconnects.
+     */
+    private fun get(url: String): HttpURLConnection {
+        var current = url
+        repeat(5) {
+            val conn = open(current)
+            when (conn.responseCode) {
+                in 300..399 -> {
+                    current = conn.getHeaderField("Location")
+                        ?: error("GitHub: redirect without Location")
+                    conn.disconnect()
                 }
-                .maxByOrNull { it.runNumber }
+
+                HttpURLConnection.HTTP_OK -> return conn
+
+                else -> {
+                    val code = conn.responseCode
+                    conn.disconnect()
+                    error("GitHub: HTTP $code")
+                }
+            }
+        }
+        error("GitHub: too many redirects")
+    }
+
+    suspend fun latest(): Release = withContext(Dispatchers.IO) {
+        val conn = get("$LATEST/version.txt")
+        val run = try {
+            conn.inputStream.bufferedReader().use { it.readText() }.trim().toInt()
         } finally {
             conn.disconnect()
         }
+
+        Release("$TAG_PREFIX$run", run, "$LATEST/FGA-STORY-MODE.apk")
     }
 
     private fun updateFile(context: Context) =
@@ -89,43 +97,35 @@ object GithubUpdater {
         onProgress: (Float?) -> Unit
     ): File = withContext(Dispatchers.IO) {
         val target = updateFile(context)
-        var url = release.apkUrl
+        val conn = get(release.apkUrl)
 
-        repeat(5) {
-            val conn = open(url).apply { instanceFollowRedirects = false }
-            try {
-                when (conn.responseCode) {
-                    in 300..399 -> {
-                        url = conn.getHeaderField("Location") ?: error("GitHub: redirect without Location")
-                        return@repeat
-                    }
+        try {
+            val total = conn.contentLengthLong.takeIf { it > 0 }
+            var done = 0L
+            var lastPercent = -1
+            conn.inputStream.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        done += read
 
-                    HttpURLConnection.HTTP_OK -> {
-                        val total = conn.contentLengthLong.takeIf { it > 0 }
-                        var done = 0L
-                        conn.inputStream.use { input ->
-                            target.outputStream().use { output ->
-                                val buffer = ByteArray(64 * 1024)
-                                while (true) {
-                                    val read = input.read(buffer)
-                                    if (read < 0) break
-                                    output.write(buffer, 0, read)
-                                    done += read
-                                    onProgress(total?.let { done.toFloat() / it })
-                                }
-                            }
+                        // The APK is ~250 MB; only report whole percents
+                        val percent = total?.let { (done * 100 / it).toInt() } ?: -1
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            onProgress(total?.let { done.toFloat() / it })
                         }
-                        return@withContext target
                     }
-
-                    else -> error("GitHub: HTTP ${conn.responseCode}")
                 }
-            } finally {
-                conn.disconnect()
             }
+        } finally {
+            conn.disconnect()
         }
 
-        error("GitHub: too many redirects")
+        target
     }
 
     /**

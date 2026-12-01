@@ -42,14 +42,21 @@ fun GithubUpdatePreference() {
             installed?.toString() ?: "-"
         )
         UpdateState.Checking -> stringResource(R.string.p_github_update_checking)
-        UpdateState.UpToDate -> stringResource(R.string.p_github_update_up_to_date)
+        UpdateState.UpToDate -> stringResource(
+            R.string.p_github_update_up_to_date,
+            installed?.toString() ?: "-"
+        )
         is UpdateState.Downloading -> stringResource(
             R.string.p_github_update_downloading,
             s.progress?.let { "${(it * 100).roundToInt()}%" } ?: ""
         )
         UpdateState.NeedsPermission -> stringResource(R.string.p_github_update_needs_permission)
         UpdateState.Launched -> stringResource(R.string.p_github_update_launched)
-        is UpdateState.Failed -> stringResource(R.string.p_github_update_failed, s.message)
+        is UpdateState.Failed -> stringResource(
+            R.string.p_github_update_failed,
+            s.message,
+            installed?.toString() ?: "-"
+        )
     }
 
     Preference(
@@ -68,7 +75,7 @@ fun GithubUpdatePreference() {
                 try {
                     state = UpdateState.Checking
                     val latest = GithubUpdater.latest()
-                    if (latest == null || (installed != null && latest.runNumber <= installed)) {
+                    if (installed != null && latest.runNumber <= installed) {
                         state = UpdateState.UpToDate
                         return@launch
                     }

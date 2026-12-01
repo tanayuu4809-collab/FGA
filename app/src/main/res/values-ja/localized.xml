@@ -654,9 +654,9 @@
     <string name="p_github_update">"GitHubから更新"</string>
     <string name="p_github_update_summary">"GitHubのリリースから最新のストーリーモード版APKをダウンロードしてインストールします。インストール済みのビルド：%1$s"</string>
     <string name="p_github_update_checking">"GitHubを確認しています…"</string>
-    <string name="p_github_update_up_to_date">"すでに最新のビルドです。"</string>
+    <string name="p_github_update_up_to_date">"すでに最新のビルド（%1$s）です。"</string>
     <string name="p_github_update_downloading">"ダウンロード中… %1$s"</string>
     <string name="p_github_update_needs_permission">"FGAにアプリのインストールを許可してから、もう一度押してください。"</string>
     <string name="p_github_update_launched">"インストール画面を開きました。"</string>
-    <string name="p_github_update_failed">"更新できませんでした：%1$s"</string>
+    <string name="p_github_update_failed">"更新できませんでした：%1$s（インストール済みのビルド：%2$s）"</string>
 </resources>

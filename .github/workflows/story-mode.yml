@@ -48,3 +48,9 @@ jobs:
         run: |
           tag="story-mode-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" FGA-STORY-MODE.apk --target "$GITHUB_SHA" --title "Story mode $tag" --notes "Story mode: follows the NEXT marker on the chapter map. Not yet tested on a device." --prerelease
+          # Fixed download URLs for the in-app updater, which avoids the rate-limited REST API
+          echo "$GITHUB_RUN_NUMBER" > version.txt
+          if ! gh release view story-mode-latest >/dev/null 2>&1; then
+            gh release create story-mode-latest --target "$GITHUB_SHA" --title "Story mode (latest)" --notes "Always the newest story mode APK; the in-app updater reads version.txt and FGA-STORY-MODE.apk from here." --prerelease
+          fi
+          gh release upload story-mode-latest FGA-STORY-MODE.apk version.txt --clobber
