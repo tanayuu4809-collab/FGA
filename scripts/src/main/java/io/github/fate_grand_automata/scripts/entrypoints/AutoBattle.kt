@@ -291,10 +291,16 @@ class AutoBattle @Inject constructor(
 
     private enum class PrePartyScreen { STORY_SKIP, PARTY, CLOSE, OTHER }
 
+    // A modal can leave LIMITED/the selected party dot visible underneath.
+    // Search the actual close button before accepting the background as ready.
+    private fun prePartyPopupClose(): Match? =
+        locations.prePartyPopupRegion.find(images[Images.Close], similarity = 0.90)
+
     private fun awaitPartyScreen() {
         // A support selection may be followed by a story/dialogue rather than the
         // party screen. Reuse the normal story handlers during this transition.
         var consecutive = 0
+        var popupTaps = 0
         var idleSince = System.nanoTime()
         val deadline = idleSince + 120_000_000_000L
         unknownPollCount = 0
@@ -303,13 +309,32 @@ class AutoBattle @Inject constructor(
 
         while (System.nanoTime() < deadline &&
             System.nanoTime() - idleSince < 30_000_000_000L) {
-            val screen = useSameSnapIn {
-                when {
+            val (popup, screen) = useSameSnapIn {
+                val close = prePartyPopupClose()
+                close to when {
+                    close != null -> PrePartyScreen.CLOSE
                     needsToStorySkip() -> PrePartyScreen.STORY_SKIP
                     partyScreenVisible() -> PrePartyScreen.PARTY
                     isInInterludeEndScreen() -> PrePartyScreen.CLOSE
                     else -> PrePartyScreen.OTHER
                 }
+            }
+            if (popup != null) {
+                consecutive = 0
+                if (popupTaps >= 3) {
+                    error("BLUESTACKS: pre-party popup remains after 3 close attempts")
+                }
+                popupTaps++
+                println("FGA-BLUESTACKS: pre-party popup close attempt $popupTaps at ${popup.region.center}")
+                popup.region.center.click()
+                idleSince = System.nanoTime()
+                unknownPollCount = 0
+                recoveryCandidate = null
+                recoveryMatches = 0
+                // A fresh frame must show that the modal disappeared. Never tap
+                // the party dots or Start while the detected modal remains.
+                0.8.seconds.wait()
+                continue
             }
             if (screen == PrePartyScreen.PARTY) {
                 consecutive++
@@ -615,8 +640,9 @@ class AutoBattle @Inject constructor(
      * 3. The story is skipped if [IPreferences.storySkip] is activated
      */
     private fun startQuest() {
+        // support() has already confirmed two popup-free party frames.
+        // A modal can also appear when changing party; confirm again before Start.
         partySelection.selectParty()
-        // Party selection can redraw the same screen; wait before pressing Start.
         awaitPartyScreen()
         locations.menuStartQuestClick.click()
 

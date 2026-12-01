@@ -94,6 +94,8 @@ class Locations @Inject constructor(
     val partyHeaderRecoveryRegion = Region(-390, 25, 820, 210).xFromCenter()
     val storyNextRecoveryRegion = Region(-540, -230, 500, 200).xFromRight().yFromBottom()
     val storyCloseRecoveryRegion = Region(-850, 680, 1700, 650).xFromCenter()
+    // Modal buttons over the party screen, including its lower central area.
+    val prePartyPopupRegion = Region(-850, 450, 1700, 880).xFromCenter()
     
     val partySelectionArray: List<Location> = (0..14).map {
         // Party 8 is on the center
