@@ -120,6 +120,12 @@ class Locations @Inject constructor(
     val storyPartyCloseClick = Location(-4, 1200).xFromCenter()
 
     /**
+     * Story mode: the bottom-right button of the party edit screen (Decide) and of the party
+     * confirmation screen (Battle Start). Both sit where [menuStartQuestClick] taps.
+     */
+    val storyPartyButtonRegion = Region(-700, -200, 700, 190).xFromRight().yFromBottom()
+
+    /**
      * Story mode: "Close" on the repeat dialog, mirrored from [continueRegion].
      */
     val storyRepeatCloseRegion = Region(-920, 1000, 800, 300).xFromCenter()

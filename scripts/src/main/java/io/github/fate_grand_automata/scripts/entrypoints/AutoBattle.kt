@@ -197,6 +197,8 @@ class AutoBattle @Inject constructor(
             // before isInMenu: the MENU button stays visible behind this dialog
             { isStoryQuestStartConfirm() } to { locations.storyQuestStartClick.click() },
             { storyPartyDialog() != null } to { handleStoryPartyDialogs() },
+            // After the dialogs: Battle Start also matches dimmed behind them
+            { storyPartyButton() != null } to { pressStoryPartyButton() },
             // A party dialog showed up after Battle Start was pressed; press it again
             { storyPartyStartPending } to {
                 storyPartyStartPending = false
@@ -654,6 +656,27 @@ class AutoBattle @Inject constructor(
                 else -> 0.5.seconds.wait()
             }
         }
+    }
+
+    /**
+     * Story mode: Decide on the party edit screen, or Battle Start on the party confirmation.
+     * Some special quests open the edit screen, where Battle Start's spot is Decide; Decide
+     * then leads to the confirmation, whose Battle Start has to be pressed as well.
+     */
+    private fun storyPartyButton(): Match? {
+        if (!prefs.storyMode) return null
+
+        return listOf(images[Images.PartyDecide], images[Images.PartyBattleStart])
+            .firstNotNullOfOrNull {
+                locations.storyPartyButtonRegion.find(it, STORY_BUTTON_SIMILARITY)
+            }
+    }
+
+    private fun pressStoryPartyButton() {
+        val button = useSameSnapIn { storyPartyButton() } ?: return
+        storyPartyStartPending = false
+        button.region.click()
+        2.seconds.wait()
     }
 
     private enum class StoryPartyDialog { AutoFormation, FormationConditions }
