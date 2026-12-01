@@ -53,11 +53,11 @@ git push origin story-mode:story-stable
   - `imaging/SplitScreenshotService.kt`：縦向きのまま実寸で画面を取り込み、FGO の範囲を切り出して、仮想の画面の大きさに引き伸ばす。
   - タップ（`AccessibilityGestures`）とデバッグの枠（`AndroidImpl.highlight`）も、`SplitScreen.toScreen` で変換する。
   - ゲーム領域は仮想の画面そのものにする（`CutoutManager`）。判定や座標は、本家の横長の画面用のものをそのまま使う。
-- **リザルト周り**：分割画面のときだけ、6 つの判定範囲を上に 100px 広げている（`Locations.growUpInSplit`）。
+- **リザルトの連打**：分割画面のときだけ、押す位置（`Locations.resultClick`）を上に 100px ずらしている。もとの位置だと、FGO のすぐ下にある分割の境目のバーにタップが取られる。
+- **フォーカス**：分割画面でタップする前に、FGO のウィンドウにフォーカスがあるかを確かめる。なければ、FGO の上端の中央を 1 回押してから、本来のタップをする（`AccessibilityGestures.ensureFgoFocus`）。
 - **ユーザー補助の権限**：FGO の範囲を読むために、`tapper_service.xml` に `canRetrieveWindowContent` などを足した。この変更のあとは、ユーザー補助を一度オフにしてオンに戻す必要がある。
 - **ミニ UI**：本家は縦向きのときに隠すが、このフォークでは常に出す。縦向きで、ゲーム領域が分割画面以外のまま実行しようとすると、設定のしかたを表示して止まる。
 - **調べ方**：ホーム画面の「ログを共有」で、直近 1000 行のログを送れる。
-- **未対応**：分割画面のフォーカス（FGO 以外を触ったあとの最初のタップが効かない、などの症状が出たら対策する）。
 
 ## 残っている課題
 

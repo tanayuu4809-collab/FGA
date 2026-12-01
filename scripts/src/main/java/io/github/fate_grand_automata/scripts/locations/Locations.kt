@@ -163,33 +163,20 @@ class Locations @Inject constructor(
 
     val resultFriendRequestRegion = Region(600, 150, 100, 94).xFromCenter()
     val resultFriendRequestRejectClick = Location(-680, 1200).xFromCenter()
-    val resultMatRewardsRegion = Region(800, 1220, 280, 130).growUpInSplit().xFromCenter()
-    val resultClick = Location(320, 1350).xFromCenter()
-    val resultQuestRewardRegion = Region(350, 140, 370, 250).growUpInSplit().xFromCenter()
+    val resultMatRewardsRegion = Region(800, 1220, 280, 130).xFromCenter()
+    // In a split screen, taps this low land on the window divider's handle just below FGO
+    val resultClick = Location(320, if (isSplitScreen) 1250 else 1350).xFromCenter()
+    val resultQuestRewardRegion = Region(350, 140, 370, 250).xFromCenter()
     val resultDropScrollbarRegion = Region(980, 167, 100, 88).xFromCenter()
     val resultDropScrollEndClick = Location(1030, 968).xFromCenter()
-    val resultMasterExpRegion = Region(0, 350, 400, 110).growUpInSplit().xFromCenter()
-    val resultMasterLvlUpRegion = Region(710, 160, 250, 270).growUpInSplit().xFromCenter()
-    val resultScreenRegion = Region(-1180, 300, 700, 200).growUpInSplit().xFromCenter()
-    val resultBondRegion = Region(720, 600, 120, 400).growUpInSplit().xFromCenter()
+    val resultMasterExpRegion = Region(0, 350, 400, 110).xFromCenter()
+    val resultMasterLvlUpRegion = Region(710, 160, 250, 270).xFromCenter()
+    val resultScreenRegion = Region(-1180, 300, 700, 200).xFromCenter()
+    val resultBondRegion = Region(720, 600, 120, 400).xFromCenter()
 
     val resultCeRewardRegion = Region(-230, 1216, 33, 28).xFromCenter()
     val resultCeRewardDetailsRegion = Region(if (isWide) 193 else 0, 512, 135, 115)
     val resultCeRewardCloseClick = Location(if (isWide) 265 else 80, 60)
-
-    /**
-     * In a split screen, the result screens sit a little higher than the regions measured on
-     * full screen devices (reported on a SHARK 9), so their tops reach 100px further up.
-     */
-    private fun Region.growUpInSplit() =
-        if (isSplitScreen) {
-            val grow = minOf(SPLIT_RESULT_GROW, y)
-            copy(y = y - grow, height = height + grow)
-        } else this
-
-    private companion object {
-        const val SPLIT_RESULT_GROW = 100
-    }
 
     val giftBoxSwipeStart = Location(120, if (canLongSwipe) 1200 else 1050).xFromCenter()
     val giftBoxSwipeEnd = Location(120, if (canLongSwipe) 350 else 575).xFromCenter()

@@ -54,6 +54,13 @@ class SplitScreen @Inject constructor(
         return fgoContent
     }
 
+    /**
+     * A screen point inside FGO to tap so its window gets input focus: the middle of its top
+     * edge, where no screen has buttons (battles show enemy info there; a tap can change target).
+     */
+    fun focusPoint(): Location? =
+        fgoContent?.let { Location(it.centerX(), it.top + 2) }
+
     fun toScreen(location: Location): Location {
         val content = fgoContent ?: return location
         val virtual = virtualSize

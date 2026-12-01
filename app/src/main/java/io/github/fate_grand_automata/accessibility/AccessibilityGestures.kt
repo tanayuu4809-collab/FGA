@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.accessibility
 
+import kotlinx.coroutines.delay
 import io.github.fate_grand_automata.util.SplitScreen
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -125,8 +126,26 @@ class AccessibilityGestures @Inject constructor(
         }
     }
 
+    /**
+     * In a split screen, the first touch on an unfocused window can go to giving it focus
+     * instead of to the game. So when FGO isn't focused, tap the edge of its window first.
+     */
+    private suspend fun ensureFgoFocus() {
+        if (!splitScreen.isActive) return
+        if (TapperService.instance?.isFgoFocused() != false) return
+        val point = splitScreen.focusPoint() ?: return
+
+        Timber.i("Split screen: FGO isn't focused, tapping $point first")
+        val path = Path().apply { moveTo(point.x.toFloat(), point.y.toFloat()) }
+        performGesture(
+            GestureDescription.StrokeDescription(path, 0, gesturePrefs.clickDuration.inWholeMilliseconds)
+        )
+        delay(300)
+    }
+
     override fun swipe(start: Location, end: Location) = runBlocking {
         Timber.d("swipe $start, $end")
+        ensureFgoFocus()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             swipe8(start, end)
@@ -143,6 +162,7 @@ class AccessibilityGestures @Inject constructor(
         )
 
         Timber.d("click $location x$times")
+        ensureFgoFocus()
 
         repeat(times) {
             performGesture(stroke)

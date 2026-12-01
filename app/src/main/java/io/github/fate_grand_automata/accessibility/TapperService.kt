@@ -108,6 +108,21 @@ class TapperService : AccessibilityService() {
             null
         }
 
+    /**
+     * Whether FGO's window has input focus; null when its window isn't found. In a split screen,
+     * touching the other app (or FGA's own dialogs) takes focus away from FGO.
+     */
+    fun isFgoFocused(): Boolean? =
+        try {
+            windows.firstOrNull { window ->
+                window.root?.packageName?.toString()
+                    ?.let { GameServers.fromPackageName(it) } != null
+            }?.isFocused
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to read FGO's window focus")
+            null
+        }
+
     private fun findSurface(node: AccessibilityNodeInfo, depth: Int): Rect? {
         if (node.className?.contains("SurfaceView") == true) {
             return Rect().also { node.getBoundsInScreen(it) }.takeIf { !it.isEmpty }
