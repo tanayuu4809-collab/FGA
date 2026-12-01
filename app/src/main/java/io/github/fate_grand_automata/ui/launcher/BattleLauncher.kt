@@ -121,6 +121,7 @@ fun battleLauncher(
     var shouldLimitCEs by remember { mutableStateOf(perServerConfigPref.shouldLimitCEs) }
     var limitCEs by remember { mutableIntStateOf(perServerConfigPref.limitCEs) }
     var waitApRegen by remember { mutableStateOf(perServerConfigPref.waitForAPRegen) }
+    var storyMode by remember { mutableStateOf(prefs.storyMode) }
 
     var resetAllButton by remember { mutableStateOf(false) }
 
@@ -138,6 +139,7 @@ fun battleLauncher(
             perServerConfigPref.goldApple = goldApple
             perServerConfigPref.rainbowApple = rainbowApple
             perServerConfigPref.waitForAPRegen = waitApRegen
+            prefs.storyMode = storyMode
             if (refillResources.isNotEmpty()) {
                 perServerConfigPref.selectedApple = refillResources.first()
             }
@@ -287,6 +289,25 @@ fun battleLauncher(
 
                     Text(
                         stringResource(R.string.p_wait_ap_regen_text),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clickable { storyMode = !storyMode }
+                ) {
+                    Checkbox(
+                        checked = storyMode,
+                        onCheckedChange = { storyMode = it },
+                        modifier = Modifier
+                            .alpha(if (storyMode) 1f else 0.7f)
+                            .padding(end = 5.dp)
+                    )
+
+                    Text(
+                        stringResource(R.string.p_story_mode),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }

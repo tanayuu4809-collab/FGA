@@ -97,6 +97,18 @@ class Locations @Inject constructor(
     }
 
     val menuStorySkipRegion = Region(960, 20, 300, 120).xFromCenter()
+
+    /**
+     * Story mode: the NEXT label floats above the next main-story node on the chapter map.
+     * The node itself is about 220px (1440p) below the centre of the NEXT lettering.
+     */
+    val storyNextSearchRegion = scriptArea
+    val storyNextToNodeOffset = Location(0, 220)
+
+    /**
+     * Story mode: "Close" on the repeat dialog, mirrored from [continueRegion].
+     */
+    val storyRepeatCloseRegion = Region(-920, 1000, 800, 300).xFromCenter()
     val menuStorySkipClick = Location(1080, 80).xFromCenter()
 
     val resultFriendRequestRegion = Region(600, 150, 100, 94).xFromCenter()

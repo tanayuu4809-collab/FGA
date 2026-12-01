@@ -68,6 +68,8 @@ class PreferencesImpl @Inject constructor(
 
     override val storySkip by prefs.storySkip
 
+    override var storyMode by prefs.storyMode
+
     override val withdrawEnabled by prefs.withdrawEnabled
 
     override val stopOnCEGet by prefs.stopOnCEGet

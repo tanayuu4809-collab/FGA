@@ -20,6 +20,8 @@ enum class Images(val path: String) {
     SupportScreen("support_screen.png"),
     SupportConfirmSetupButton("support_region_tool.png"),
     StorySkip("storyskip.png"),
+    StoryNext("story_next.png"),
+    StoryNext2("story_next_2.png"),
     Menu("menu.png"),
     Stamina("stamina.png"),
     Result("result.png"),

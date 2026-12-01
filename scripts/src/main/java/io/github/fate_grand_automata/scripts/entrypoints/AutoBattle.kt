@@ -21,6 +21,7 @@ import io.github.fate_grand_automata.scripts.modules.Withdraw
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
+import io.github.lib_automata.Location
 import io.github.lib_automata.Match
 import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.dagger.ScriptScope
@@ -74,6 +75,7 @@ class AutoBattle @Inject constructor(
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()
         data object OutOfCommandSpells: ExitReason()
+        data object StoryNextNotFound : ExitReason()
     }
 
     internal class BattleExitException(val reason: ExitReason) : Exception(reason.cause)
@@ -92,6 +94,9 @@ class AutoBattle @Inject constructor(
     private var canScreenshotBondCE = false
 
     private var isQuestClose = false
+
+    // Story mode: consecutive checks of the chapter map that found no NEXT label
+    private var storyNextMisses = 0
 
     override fun script(): Nothing {
         try {
@@ -181,7 +186,7 @@ class AutoBattle @Inject constructor(
                 isInBattle = true
                 battle.performBattle()
             },
-            { isInMenu() } to { menu() },
+            { isInMenu() } to { if (prefs.storyMode) storyMap() else menu() },
             { isStartingNp() } to { skipNp() },
             { isInBondScreen() } to { handleBondScreen() },
             { isInResult() } to { result() },
@@ -368,6 +373,11 @@ class AutoBattle @Inject constructor(
     private fun isRepeatScreen() = findRepeatButton() != null
 
     private fun repeatQuest() {
+        if (prefs.storyMode) {
+            closeRepeatForStory()
+            return
+        }
+
         // Needed to show we don't need to enter the "StartQuest" function
         isContinuing = true
         storySkipPossible = false
@@ -448,7 +458,7 @@ class AutoBattle @Inject constructor(
      * Checks if the SKIP button exists on the screen.
      */
     private fun needsToStorySkip() =
-        prefs.storySkip && storySkipPossible &&
+        (prefs.storySkip || prefs.storyMode) && storySkipPossible &&
                 locations.menuStorySkipRegion.exists(images[Images.StorySkip], similarity = 0.7)
 
     private fun skipStory() {
@@ -479,6 +489,52 @@ class AutoBattle @Inject constructor(
 
     private fun isRankUp() =
         images[Images.RankUp] in locations.rankUpRegion
+
+    private fun findStoryNext(): Match? =
+        listOf(images[Images.StoryNext], images[Images.StoryNext2])
+            .flatMap { locations.storyNextSearchRegion.findAll(it, STORY_NEXT_SIMILARITY) }
+            .maxByOrNull { it.score }
+
+    /**
+     * Story mode: on the chapter map, taps the node under the NEXT label and then the
+     * uppermost quest in the list that opens. Stops when no NEXT label shows up for a while,
+     * e.g. at the end of a chapter or when the map scrolled the label out of view.
+     */
+    private fun storyMap() {
+        val next = findStoryNext()
+        if (next == null) {
+            if (++storyNextMisses >= STORY_NEXT_MAX_MISSES) {
+                throw BattleExitException(ExitReason.StoryNextNotFound)
+            }
+            return
+        }
+        storyNextMisses = 0
+
+        // The map pans and the label bobs after returning from a quest; let it settle,
+        // then re-read the position so the tap lands on the node.
+        1.seconds.wait()
+        val settled = findStoryNext() ?: return
+
+        (settled.region.center + locations.storyNextToNodeOffset).click()
+        2.seconds.wait()
+
+        menu()
+    }
+
+    /**
+     * Story mode never repeats a quest: the next one is a different node on the map.
+     */
+    private fun closeRepeatForStory() {
+        val close = locations.storyRepeatCloseRegion.find(images[Images.Close])
+        if (close != null) {
+            close.region.click()
+        } else {
+            val repeat = findRepeatButton()?.region ?: return
+            // Close sits mirrored to Repeat around the screen centre
+            Location(2 * locations.scriptArea.center.x - repeat.center.x, repeat.center.y).click()
+        }
+        storySkipPossible = true
+    }
 
     /**
      * Starts the quest after the support has already been selected. The following features are done optionally:
@@ -536,5 +592,12 @@ class AutoBattle @Inject constructor(
         }
 
         refill.refill()
+    }
+
+    private companion object {
+        // Worst true match on the reference maps is 0.81, best false match 0.38
+        const val STORY_NEXT_SIMILARITY = 0.7
+        // isInMenu is checked about twice a second, so this is roughly 15 seconds
+        const val STORY_NEXT_MAX_MISSES = 30
     }
 }
