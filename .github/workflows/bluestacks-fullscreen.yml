@@ -29,6 +29,18 @@ jobs:
           if [ ! -f "$sdk/platforms/android-37.1/android.jar" ]; then
             sdkmanager --sdk_root="$sdk" 'platforms;android-37.1'
           fi
+      - name: Verify pre-party recovery is connected
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("scripts/src/main/java/io/github/fate_grand_automata/scripts/entrypoints/AutoBattle.kt").read_text()
+          wait = s.split("private fun awaitPartyScreen()", 1)[1].split("private fun isInMenu()", 1)[0]
+          assert "PrePartyScreen.OTHER -> recoverUnrecognizedScreen()" in wait
+          assert "skipStory()" in wait and "partyScreenVisible()" in wait
+          result = s.split("private fun result()", 1)[1].split("private fun isInDropsScreen()", 1)[0]
+          assert "times = if (prefs.screenshotBond) 5 else 15" in result
+          print("Pre-party story recovery connected; stock result tap counts preserved.")
+          PY
       - name: Compile, unit tests and debug APK for x86/ARM emulators
         env:
           FGA_VERSION_CODE: ${{ github.run_number }}
@@ -49,4 +61,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="bluestacks-fullscreen-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" FGA-BLUESTACKS-FULLSCREEN.apk --target "$GITHUB_SHA" --title "BlueStacks fullscreen $tag" --notes "Original FGA MediaProjection screenshot and touch path; party detection and guarded NEXT/CLOSE fallback. Stock result handling untouched. Emulator test pending." --prerelease
+          gh release create "$tag" FGA-BLUESTACKS-FULLSCREEN.apk --target "$GITHUB_SHA" --title "BlueStacks fullscreen $tag" --notes "Original FGA MediaProjection screenshot and touch path; party wait also runs the existing story SKIP and guarded NEXT/CLOSE recovery. Stock result handling untouched. Emulator test pending." --prerelease
