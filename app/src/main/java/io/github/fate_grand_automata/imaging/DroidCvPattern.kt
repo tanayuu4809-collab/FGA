@@ -50,6 +50,32 @@ class DroidCvPattern(
         tag.ifBlank { super.toString() }
 
     /**
+     * How much each column varies between rows [top] and [bottom], from a copy of that band
+     * shrunk to [sampleHeight] rows: about 0 for a column of one colour, like a letterbox bar.
+     */
+    fun columnSpreads(top: Int, bottom: Int, sampleHeight: Int = 90): DoubleArray {
+        val band = mat.rowRange(top.coerceIn(0, mat.rows() - 1), bottom.coerceIn(top + 1, mat.rows()))
+        val small = Mat()
+        val mean = MatOfDouble()
+        val spread = MatOfDouble()
+        try {
+            Imgproc.resize(band, small, CvSize(band.cols().toDouble(), sampleHeight.toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
+
+            return DoubleArray(small.cols()) { x ->
+                val column = small.col(x)
+                Core.meanStdDev(column, mean, spread)
+                column.release()
+                spread.get(0, 0)[0]
+            }
+        } finally {
+            band.release()
+            small.release()
+            mean.release()
+            spread.release()
+        }
+    }
+
+    /**
      * How much each row varies, from a copy shrunk to [sampleWidth] columns: about 0 for a row of
      * one colour, like a status bar or a split screen divider. Used to find FGO in a split screen.
      */

@@ -116,14 +116,32 @@ class SplitScreen @Inject constructor(
         val height = spreads.size
         val searchTop = window?.top?.coerceIn(0, height) ?: 0
         val searchBottom = window?.bottom?.coerceIn(0, height) ?: height
-        val left = window?.left?.coerceIn(0, screen.width) ?: 0
-        val right = window?.right?.coerceIn(0, screen.width) ?: screen.width
-        val width = right - left
+        var left = window?.left?.coerceIn(0, screen.width) ?: 0
+        var right = window?.right?.coerceIn(0, screen.width) ?: screen.width
 
         val rows = firstLongRun(spreads, searchTop, searchBottom, minLength = (height * 0.15).roundToInt())
             ?: return null
         var top = rows.first
         val bottom = rows.last + 1
+
+        // Some devices (e.g. Xiaomi) letterbox a landscape-only app in its split window instead of
+        // squeezing it: trim bars of a single colour at the sides as well. Letterboxing centres
+        // the app, so only matching bars count; a dark edge of FGO's own picture (0.05 of the
+        // SHARK 9's width on a night map) is one-sided and stays.
+        val columns = screen.columnSpreads(top, bottom)
+        var barLeft = left
+        var barRight = right
+        while (barLeft < barRight - 1 && columns[barLeft] < UNIFORM_ROW) barLeft++
+        while (barRight - 1 > barLeft && columns[barRight - 1] < UNIFORM_ROW) barRight--
+        val leftBar = barLeft - left
+        val rightBar = right - barRight
+        if (leftBar > 0 && rightBar > 0 &&
+            (leftBar - rightBar).absoluteValue <= maxOf(4.0, (right - left) * 0.02)
+        ) {
+            left = barLeft
+            right = barRight
+        }
+        val width = right - left
 
         // The divider below is a sharper edge than FGO's own top, which can be a dark band:
         // when the run is about 16:9, take its height from the width
