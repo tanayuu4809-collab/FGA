@@ -121,13 +121,7 @@ class ScreenshotServiceHolder @Inject constructor(
         val metrics = display.metrics
         val screenSize = Size(metrics.widthPixels, metrics.heightPixels)
 
-        val virtualSize = splitScreen.virtualSize
-        val imageScale = RealScale(
-            gameAreaManager = FgoGameAreaManager(virtualSize, offset = { Location() })
-        ).screenToImage ?: 1.0
-        val imageSize = virtualSize * imageScale
-
-        Timber.i("Split screen capture: screen $screenSize, virtual $virtualSize, images $imageSize")
+        Timber.i("Split screen capture: screen $screenSize")
 
         screenshotService = try {
             if (!prefs.wantsMediaProjectionToken) {
@@ -153,7 +147,6 @@ class ScreenshotServiceHolder @Inject constructor(
                                 colorManager
                             ),
                             splitScreen,
-                            imageSize,
                             platformImpl.getResizableBlankPattern()
                         )
                     }

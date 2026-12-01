@@ -671,4 +671,6 @@
     <string name="split_screen_mode_needed">"画面が縦向きです。分割画面でFGOを動かすには、その他の設定 → 詳細 →「ゲーム領域」を「分割画面」にしてから、FGAを一度停止して開始し直してください。"</string>
     <string name="p_share_logs">"ログを共有"</string>
     <string name="p_share_logs_summary">"FGAの直近のログをテキストで送ります。うまく動かない原因を調べるのに使います。"</string>
+    <string name="split_screen_layout_squeezed">"（押しつぶされた全画面の描き方）"</string>
+    <string name="split_screen_layout_window">"（ウィンドウに合わせた描き方）"</string>
 </resources>

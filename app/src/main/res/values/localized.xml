@@ -651,4 +651,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="split_screen_mode_needed">"The screen is in portrait. To run FGO in a split screen, set More options > Advanced > Game area to \"Split screen\", then stop FGA and start it again."</string>
     <string name="p_share_logs">"Share log"</string>
     <string name="p_share_logs_summary">"Sends FGA's recent log as text, to find out what went wrong."</string>
+    <string name="split_screen_layout_squeezed">"(squeezed full screen layout)"</string>
+    <string name="split_screen_layout_window">"(window layout)"</string>
 </resources>

@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.runner
 
+import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.imaging.SplitScreenshotService
 import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.util.SplitScreen
 import io.github.fate_grand_automata.prefs.core.GameAreaMode
@@ -432,9 +434,35 @@ class ScriptManager @Inject constructor(
         if (prefsCore.gameAreaMode.get() == GameAreaMode.Split) {
             // What the game area will be for this run, so a wrong one is visible right away
             val bounds = splitScreen.refresh()
+
+            // How FGO draws into its window can change, e.g. with device settings: match common
+            // screens against each layout and keep the one that fits for this run
+            val calibration = (screenshotService as? SplitScreenshotService)?.let { service ->
+                try {
+                    // Not the support screen template: it's a narrow strip at the left edge that
+                    // fits both layouts about equally (0.90 vs 0.89 on a 16:9 window)
+                    service.calibrate(
+                        listOf(
+                            Images.Menu, Images.BattleScreen, Images.Result,
+                            Images.MasterExp, Images.Repeat, Images.MatRewards
+                        ).map { imageLoader[it] }
+                    )
+                } catch (e: Exception) {
+                    Timber.e(e, "Split screen calibration failed")
+                    null
+                }
+            }
+
+            val layout = context.getString(
+                when (splitScreen.layout) {
+                    SplitScreen.Layout.Squeezed -> R.string.split_screen_layout_squeezed
+                    SplitScreen.Layout.Window -> R.string.split_screen_layout_window
+                }
+            ) + (calibration?.score?.let { " %.2f".format(it) } ?: "")
+
             val text = if (bounds == null) {
                 context.getString(R.string.split_screen_fgo_window_not_found)
-            } else context.getString(R.string.split_screen_fgo_window, bounds.toShortString())
+            } else context.getString(R.string.split_screen_fgo_window, "${bounds.toShortString()} $layout")
             Timber.i(text)
             messages.toast(text)
         }
