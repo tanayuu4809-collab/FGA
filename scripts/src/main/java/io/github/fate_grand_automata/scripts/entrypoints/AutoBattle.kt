@@ -679,7 +679,7 @@ class AutoBattle @Inject constructor(
         2.seconds.wait()
     }
 
-    private enum class StoryPartyDialog { AutoFormation, FormationConditions }
+    private enum class StoryPartyDialog { AutoFormation, Notice }
 
     /**
      * Special story quests can open dialogs on the party screen that block Battle Start.
@@ -688,8 +688,8 @@ class AutoBattle @Inject constructor(
         !prefs.storyMode -> null
         locations.storyAutoFormationRegion.exists(images[Images.StoryAutoFormation], similarity = STORY_BUTTON_SIMILARITY) ->
             StoryPartyDialog.AutoFormation
-        findImage(locations.storyPartyCloseRegion, Images.Close) ->
-            StoryPartyDialog.FormationConditions
+        locations.storyPartyCloseRegion.exists(images[Images.Close]) ->
+            StoryPartyDialog.Notice
         else -> null
     }
 
@@ -709,8 +709,10 @@ class AutoBattle @Inject constructor(
                     2.seconds.wait()
                     quietSince = TimeSource.Monotonic.markNow()
                 }
-                StoryPartyDialog.FormationConditions -> {
-                    locations.storyPartyCloseClick.click()
+                StoryPartyDialog.Notice -> {
+                    // Tap the button where it was found: its height depends on the dialog
+                    locations.storyPartyCloseRegion.find(images[Images.Close])
+                        ?.region?.click()
                     storyPartyStartPending = true
                     1.seconds.wait()
                     quietSince = TimeSource.Monotonic.markNow()
