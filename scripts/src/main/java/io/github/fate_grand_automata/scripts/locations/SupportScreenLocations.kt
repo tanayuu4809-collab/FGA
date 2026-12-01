@@ -66,6 +66,24 @@ class SupportScreenLocations @Inject constructor(
     val listSwipeStart = Location(-59, if (canLongSwipe) 1000 else 1190) + supportOffset
     val listSwipeEnd = Location(-89, if (canLongSwipe) 300 else 660) + supportOffset
 
+    /**
+     * Class tabs when the "Recommended" (オススメ) tab sits left of them: every tab is drawn at
+     * 0.9x and the row is shifted right by one slot, with MIX staying in place.
+     */
+    fun locateCompact(supportClass: SupportClass) = when (supportClass) {
+        SupportClass.None -> 0
+        SupportClass.All -> 300
+        SupportClass.Saber -> 422
+        SupportClass.Archer -> 543
+        SupportClass.Lancer -> 665
+        SupportClass.Rider -> 787
+        SupportClass.Caster -> 908
+        SupportClass.Assassin -> 1030
+        SupportClass.Berserker -> 1152
+        SupportClass.Extra -> 1274
+        SupportClass.Mix -> 1395
+    }.let { x -> Location(x, 256) + headerOffset }
+
     fun locate(supportClass: SupportClass) = when (supportClass) {
         SupportClass.None -> 0
         SupportClass.All -> 184

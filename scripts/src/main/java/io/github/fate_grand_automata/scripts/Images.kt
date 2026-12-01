@@ -58,6 +58,7 @@ enum class Images(val path: String) {
     FriendSummon("friend_summon.png"),
     DropScrollbar("drop_scrollbar.png"),
     SupportExtra("support_extra.png"),
+    SupportExtraCompact("support_extra_compact.png"),
     SupportNotFound("support_not_found.png"),
     Support("support.png"),
     SupportScrollBarTop("support_scrollbar_top.png"),

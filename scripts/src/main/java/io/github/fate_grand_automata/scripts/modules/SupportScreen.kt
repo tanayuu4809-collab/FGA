@@ -38,8 +38,18 @@ class RealSupportScreen @Inject constructor(
         locations.support.listTopClick.click()
     }
 
+    /**
+     * Some support screens add a "Recommended" tab left of the class tabs, which shrinks them
+     * to 0.9x and moves them one slot right. The Extra tab tells the two layouts apart: on the
+     * usual layout the compact template only reaches 0.76.
+     */
+    private fun hasCompactClassTabs() =
+        locations.support.extraRegion.exists(images[Images.SupportExtraCompact], similarity = 0.85)
+
     override fun click(supportClass: SupportClass) =
-        locations.support.locate(supportClass).click()
+        (if (hasCompactClassTabs()) locations.support.locateCompact(supportClass)
+        else locations.support.locate(supportClass))
+            .click()
 
     override fun delay(duration: Duration) = duration.wait(false)
 
@@ -52,8 +62,10 @@ class RealSupportScreen @Inject constructor(
     override fun refreshAvailable() =
         images[Images.SupportRefresh] in locations.support.refreshRegion
 
-    override fun isAnyDialogOpen() =
-        images[Images.SupportExtra] !in locations.support.extraRegion
+    override fun isAnyDialogOpen() = useSameSnapIn {
+        images[Images.SupportExtra] !in locations.support.extraRegion &&
+                !hasCompactClassTabs()
+    }
 
     override fun noSupportsPresent() = findImage(locations.support.notFoundRegion, Images.SupportNotFound)
 
