@@ -190,6 +190,8 @@ class AutoBattle @Inject constructor(
         // if the validator function evaluates to true, the associated action function is called
         val screens: Map<() -> Boolean, () -> Unit> = mapOf(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
+            // before isInMenu: the MENU button stays visible behind this dialog
+            { isStoryQuestStartConfirm() } to { locations.storyQuestStartClick.click() },
             { battle.isIdle() } to {
                 storySkipPossible = false
                 isInBattle = true
@@ -594,6 +596,9 @@ class AutoBattle @Inject constructor(
 
         menu()
     }
+
+    private fun isStoryQuestStartConfirm() =
+        prefs.storyMode && findImage(locations.storyQuestStartRegion, Images.StoryQuestStart)
 
     /**
      * Story mode never repeats a quest: the next one is a different node on the map.

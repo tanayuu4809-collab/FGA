@@ -22,6 +22,7 @@ enum class Images(val path: String) {
     StorySkip("storyskip.png"),
     StoryNext("story_next.png"),
     StoryNextSmall("story_next_small.png"),
+    StoryQuestStart("story_quest_start.png"),
     Menu("menu.png"),
     Stamina("stamina.png"),
     Result("result.png"),

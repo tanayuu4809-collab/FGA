@@ -104,6 +104,13 @@ class Locations @Inject constructor(
     val storyNextSearchRegion = scriptArea
 
     /**
+     * Story mode: "Start" / "Start Quest" on the confirmation that some story quests show
+     * after being selected ("party is formed right before the battle", "no battle").
+     */
+    val storyQuestStartRegion = Region(120, 1050, 560, 150).xFromCenter()
+    val storyQuestStartClick = Location(400, 1124).xFromCenter()
+
+    /**
      * Story mode: "Close" on the repeat dialog, mirrored from [continueRegion].
      */
     val storyRepeatCloseRegion = Region(-920, 1000, 800, 300).xFromCenter()
