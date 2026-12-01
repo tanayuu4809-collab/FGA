@@ -662,4 +662,6 @@
     <string name="p_story_scan_interval">"ストーリーモード：画面を読み取る間隔（長いほど軽く、反応は遅くなります）"</string>
     <string name="p_github_update_stable_only">"安定版だけに更新する"</string>
     <string name="p_github_update_stable_only_summary">"オフにすると、不安定かもしれない試作版にも更新します。"</string>
+    <string name="p_story_fast_start">"ストーリーモード：すばやく開始"</string>
+    <string name="p_story_fast_start_summary">"クエストを押したあと、いつもの2.5秒を待たずに、確認画面が出たらすぐ開始を押します。AP回復やオーディール・コールのポッドでおかしな動きをする場合はオフにしてください。"</string>
 </resources>

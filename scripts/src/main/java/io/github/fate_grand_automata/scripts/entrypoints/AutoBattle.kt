@@ -292,13 +292,12 @@ class AutoBattle @Inject constructor(
         if (prefs.storyMode) {
             storyTrace("Picking the uppermost quest")
             locations.storyQuestPickClick.click()
-            // awaitStoryQuestStart() covers afterSelectingQuest()'s checks without its 2.5 s wait
-            return
+        } else locations.menuSelectQuestClick.click()
+
+        // With fast start, awaitStoryQuestStart() covers these checks without the 2.5 s wait
+        if (!(prefs.storyMode && prefs.storyFastStart)) {
+            afterSelectingQuest()
         }
-
-        locations.menuSelectQuestClick.click()
-
-        afterSelectingQuest()
     }
 
     /**
@@ -645,7 +644,7 @@ class AutoBattle @Inject constructor(
         storyTrace("NEXT ${settled.score.fmt()} at ${settled.region.center}, tapping node")
         storyNodeTapLocation(settled).click()
         // The quest list slides in
-        1.5.seconds.wait()
+        (if (prefs.storyFastStart) 1.5.seconds else 2.seconds).wait()
 
         menu()
         storyQuestSelectedAt = TimeSource.Monotonic.markNow()
@@ -711,7 +710,7 @@ class AutoBattle @Inject constructor(
                     storyTrace("Left the map after picking the quest (best Start ${best.fmt()})")
                     return
                 }
-                else -> 0.3.seconds.wait()
+                else -> (if (prefs.storyFastStart) 0.3.seconds else 0.5.seconds).wait()
             }
         }
 

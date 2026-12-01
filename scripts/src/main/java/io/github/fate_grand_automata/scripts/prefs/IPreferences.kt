@@ -15,6 +15,7 @@ interface IPreferences {
     val storySkip: Boolean
     var storyMode: Boolean
     val storyScanInterval: Duration
+    val storyFastStart: Boolean
     val withdrawEnabled: Boolean
     val stopOnCEGet: Boolean
     val stopOnFirstClearRewards: Boolean
