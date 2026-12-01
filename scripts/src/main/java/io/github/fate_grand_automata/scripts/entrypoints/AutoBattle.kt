@@ -293,8 +293,11 @@ class AutoBattle @Inject constructor(
 
     // A modal can leave LIMITED/the selected party dot visible underneath.
     // Search the actual close button before accepting the background as ready.
-    private fun prePartyPopupClose(): Match? =
+    // Also accepts the 自動編成の実行確認 dialog by pressing "自動編成する".
+    private fun prePartyPopupButton(): Match? =
         locations.prePartyPopupRegion.find(images[Images.Close], similarity = 0.90)
+            ?: locations.autoPartyConfirmRegion
+                .find(images[Images.AutoPartyConfirm], similarity = 0.85)
 
     private fun awaitPartyScreen() {
         // A support selection may be followed by a story/dialogue rather than the
@@ -310,7 +313,7 @@ class AutoBattle @Inject constructor(
         while (System.nanoTime() < deadline &&
             System.nanoTime() - idleSince < 30_000_000_000L) {
             val (popup, screen) = useSameSnapIn {
-                val close = prePartyPopupClose()
+                val close = prePartyPopupButton()
                 close to when {
                     close != null -> PrePartyScreen.CLOSE
                     needsToStorySkip() -> PrePartyScreen.STORY_SKIP

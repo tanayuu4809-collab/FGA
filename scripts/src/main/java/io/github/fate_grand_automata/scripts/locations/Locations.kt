@@ -96,6 +96,8 @@ class Locations @Inject constructor(
     val storyCloseRecoveryRegion = Region(-850, 680, 1700, 650).xFromCenter()
     // Modal buttons over the party screen, including its lower central area.
     val prePartyPopupRegion = Region(-850, 450, 1700, 880).xFromCenter()
+    // "自動編成する" button of the 自動編成の実行確認 dialog (right-hand button).
+    val autoPartyConfirmRegion = Region(240, 1100, 620, 200).xFromCenter()
     
     val partySelectionArray: List<Location> = (0..14).map {
         // Party 8 is on the center
