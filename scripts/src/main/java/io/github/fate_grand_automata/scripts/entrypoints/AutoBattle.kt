@@ -292,7 +292,11 @@ class AutoBattle @Inject constructor(
         if (prefs.storyMode) {
             storyTrace("Picking the uppermost quest")
             locations.storyQuestPickClick.click()
-        } else locations.menuSelectQuestClick.click()
+            // awaitStoryQuestStart() covers afterSelectingQuest()'s checks without its 2.5 s wait
+            return
+        }
+
+        locations.menuSelectQuestClick.click()
 
         afterSelectingQuest()
     }
@@ -640,7 +644,8 @@ class AutoBattle @Inject constructor(
 
         storyTrace("NEXT ${settled.score.fmt()} at ${settled.region.center}, tapping node")
         storyNodeTapLocation(settled).click()
-        2.seconds.wait()
+        // The quest list slides in
+        1.5.seconds.wait()
 
         menu()
         storyQuestSelectedAt = TimeSource.Monotonic.markNow()
@@ -663,17 +668,41 @@ class AutoBattle @Inject constructor(
         var best = 0.0
 
         while (since.elapsedNow() < STORY_QUEST_SELECT_GRACE + 2.seconds) {
-            val (start, onMap) = useSameSnapIn {
-                locations.storyQuestStartRegion.find(
+            // Everything afterSelectingQuest() checks once after 2.5 s, polled from the start
+            var start: Match? = null
+            var onMap = false
+            var outOfPods = false
+            var inventoryFull = false
+            var podConfirm = false
+            var stamina = false
+            useSameSnapIn {
+                start = locations.storyQuestStartRegion.find(
                     images[Images.StoryQuestStart],
                     similarity = STORY_TRACE_SIMILARITY
-                ) to isInMenu()
+                )
+                onMap = isInMenu()
+                outOfPods = isInOrdealCallOutOfPodsScreen()
+                inventoryFull = isInventoryFull()
+                podConfirm = isInOrdealCallConfirmPodUseScreen()
+                stamina = images[Images.Stamina] in locations.staminaScreenRegion
             }
-            if (start != null) best = maxOf(best, start.score)
+            val startScore = start?.score ?: 0.0
+            best = maxOf(best, startScore)
 
             when {
-                start != null && start.score >= STORY_QUEST_START_SIMILARITY -> {
-                    storyTrace("Start ${start.score.fmt()}, pressing")
+                outOfPods -> throw BattleExitException(ExitReason.LimitRuns(state.runs))
+                inventoryFull -> throw BattleExitException(ExitReason.InventoryFull)
+                stamina -> {
+                    storyTrace("AP refill screen")
+                    refill.refill()
+                }
+                podConfirm -> {
+                    storyTrace("Ordeal Call pod confirmation: pressing")
+                    locations.ordealCallConfirmPodUseRegion.center.click()
+                    1.seconds.wait()
+                }
+                startScore >= STORY_QUEST_START_SIMILARITY -> {
+                    storyTrace("Start ${startScore.fmt()}, pressing")
                     locations.storyQuestStartClick.click()
                     1.5.seconds.wait()
                     return
@@ -682,7 +711,7 @@ class AutoBattle @Inject constructor(
                     storyTrace("Left the map after picking the quest (best Start ${best.fmt()})")
                     return
                 }
-                else -> 0.5.seconds.wait()
+                else -> 0.3.seconds.wait()
             }
         }
 
