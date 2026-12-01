@@ -831,12 +831,32 @@ class AutoBattle @Inject constructor(
 
     private enum class StoryPartyDialog { AutoFormation, Notice }
 
+    // Story mode: when FGA last pressed the toolbar's Auto-form, which opens a known dialog
+    private var storyToolbarAutoFormAt: TimeSource.Monotonic.ValueTimeMark? = null
+
+    /**
+     * Right after FGA pressed the toolbar's Auto-form, its dialog is expected, so its button is
+     * accepted at a lower score: the template was cut from the other auto formation prompt.
+     */
+    private fun autoFormationSimilarity(): Double {
+        val pressed = storyToolbarAutoFormAt
+        return if (pressed != null && pressed.elapsedNow() < 10.seconds) {
+            STORY_EXPECTED_AUTO_FORM_SIMILARITY
+        } else STORY_BUTTON_SIMILARITY
+    }
+
+    private fun traceAutoFormationScore() {
+        val best = locations.storyAutoFormationRegion
+            .find(images[Images.StoryAutoFormation], STORY_TRACE_SIMILARITY)
+        storyTrace("Toolbar Auto-form dialog: best ${best?.score?.fmt() ?: "<0.40"} at ${best?.region?.center}")
+    }
+
     /**
      * Special story quests can open dialogs on the party screen that block Battle Start.
      */
     private fun storyPartyDialog(): StoryPartyDialog? = when {
         !prefs.storyMode -> null
-        locations.storyAutoFormationRegion.exists(images[Images.StoryAutoFormation], similarity = STORY_BUTTON_SIMILARITY) ->
+        locations.storyAutoFormationRegion.exists(images[Images.StoryAutoFormation], similarity = autoFormationSimilarity()) ->
             StoryPartyDialog.AutoFormation
         locations.storyPartyCloseRegion.exists(images[Images.Close]) ->
             StoryPartyDialog.Notice
@@ -856,8 +876,9 @@ class AutoBattle @Inject constructor(
                 StoryPartyDialog.AutoFormation -> {
                     val button = locations.storyAutoFormationRegion.find(
                         images[Images.StoryAutoFormation],
-                        STORY_BUTTON_SIMILARITY
+                        autoFormationSimilarity()
                     )
+                    storyToolbarAutoFormAt = null
                     storyTrace("Auto formation prompt: Auto-form at ${button?.region?.center}")
                     button?.region?.click()
                     storyPartyStartPending = true
@@ -882,7 +903,9 @@ class AutoBattle @Inject constructor(
                         storyAutoFormations++
                         storyTrace("Conditions not met: toolbar Auto-form ($storyAutoFormations)")
                         locations.storyAutoFormationToolbarClick.click()
+                        storyToolbarAutoFormAt = TimeSource.Monotonic.markNow()
                         2.seconds.wait()
+                        traceAutoFormationScore()
                     }
 
                     quietSince = TimeSource.Monotonic.markNow()
@@ -1072,6 +1095,8 @@ class AutoBattle @Inject constructor(
         const val STORY_BUTTON_SIMILARITY = 0.7
         // While waiting for the start confirmation only; the best false match there is 0.33
         const val STORY_QUEST_START_SIMILARITY = 0.6
+        // Best false match of the Auto-form template over the reference screenshots is 0.50
+        const val STORY_EXPECTED_AUTO_FORM_SIMILARITY = 0.6
         // Lowest score the trace reports
         const val STORY_TRACE_SIMILARITY = 0.4
     }
