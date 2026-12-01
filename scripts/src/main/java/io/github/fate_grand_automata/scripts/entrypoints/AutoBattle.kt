@@ -621,6 +621,39 @@ class AutoBattle @Inject constructor(
         menu()
         storyQuestSelectedAt = TimeSource.Monotonic.markNow()
         storyNextMissingSince = null
+
+        awaitStoryQuestStart()
+    }
+
+    /**
+     * After a quest is picked, waits for its start confirmation and presses Start, touching
+     * nothing else. Returns once Start was pressed or the screen left the map (story, support
+     * or party screen), or after 10 s.
+     *
+     * Any other tap here would land outside the dialog and cancel it: the main loop's "pick
+     * the uppermost quest" spot is the quest's reward icon, just outside the dialog.
+     */
+    private fun awaitStoryQuestStart() {
+        val since = TimeSource.Monotonic.markNow()
+
+        while (since.elapsedNow() < STORY_QUEST_SELECT_GRACE + 2.seconds) {
+            val (start, onMap) = useSameSnapIn {
+                locations.storyQuestStartRegion.exists(
+                    images[Images.StoryQuestStart],
+                    similarity = STORY_QUEST_START_SIMILARITY
+                ) to isInMenu()
+            }
+
+            when {
+                start -> {
+                    locations.storyQuestStartClick.click()
+                    1.5.seconds.wait()
+                    return
+                }
+                !onMap -> return
+                else -> 0.5.seconds.wait()
+            }
+        }
     }
 
     private enum class StoryPartyDialog { AutoFormation, FormationConditions }
@@ -761,5 +794,7 @@ class AutoBattle @Inject constructor(
         // Dialog buttons cut from 960x540 screenshots; device captures are sharper and score
         // lower. Their best false match over the reference screenshots is 0.5.
         const val STORY_BUTTON_SIMILARITY = 0.7
+        // While waiting for the start confirmation only; the best false match there is 0.33
+        const val STORY_QUEST_START_SIMILARITY = 0.6
     }
 }
