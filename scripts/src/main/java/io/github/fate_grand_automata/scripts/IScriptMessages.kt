@@ -15,6 +15,11 @@ sealed class ScriptNotify {
     class SupportListUpdatingIn(val time: Duration) : ScriptNotify()
     class BetweenRuns(val refills: Int, val runs: Int, val ceDrops: Int) : ScriptNotify()
     data object BondLevelUp : ScriptNotify()
+
+    /**
+     * Story mode trace for debug mode: what was recognised and where it tapped.
+     */
+    class StoryStep(val step: String) : ScriptNotify()
 }
 
 sealed class ScriptLog {

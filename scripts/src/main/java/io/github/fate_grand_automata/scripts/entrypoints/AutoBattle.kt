@@ -200,7 +200,10 @@ class AutoBattle @Inject constructor(
         val screens: Map<() -> Boolean, () -> Unit> = mapOf(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
             // before isInMenu: the MENU button stays visible behind this dialog
-            { isStoryQuestStartConfirm() } to { locations.storyQuestStartClick.click() },
+            { isStoryQuestStartConfirm() } to {
+                storyTrace("Start (main loop)")
+                locations.storyQuestStartClick.click()
+            },
             { storyPartyDialog() != null } to { handleStoryPartyDialogs() },
             // After the dialogs: Battle Start also matches dimmed behind them
             { storyPartyButton() != null } to { pressStoryPartyButton() },
@@ -286,6 +289,7 @@ class AutoBattle @Inject constructor(
         showRefillsAndRunsMessage()
 
         // Click uppermost quest
+        storyTrace("Picking the uppermost quest")
         locations.menuSelectQuestClick.click()
 
         afterSelectingQuest()
@@ -632,6 +636,7 @@ class AutoBattle @Inject constructor(
         1.seconds.wait()
         val settled = findStoryNext() ?: return
 
+        storyTrace("NEXT ${settled.score.fmt()} at ${settled.region.center}, tapping node")
         storyNodeTapLocation(settled).click()
         2.seconds.wait()
 
@@ -653,25 +658,33 @@ class AutoBattle @Inject constructor(
      */
     private fun awaitStoryQuestStart() {
         val since = TimeSource.Monotonic.markNow()
+        var best = 0.0
 
         while (since.elapsedNow() < STORY_QUEST_SELECT_GRACE + 2.seconds) {
             val (start, onMap) = useSameSnapIn {
-                locations.storyQuestStartRegion.exists(
+                locations.storyQuestStartRegion.find(
                     images[Images.StoryQuestStart],
-                    similarity = STORY_QUEST_START_SIMILARITY
+                    similarity = STORY_TRACE_SIMILARITY
                 ) to isInMenu()
             }
+            if (start != null) best = maxOf(best, start.score)
 
             when {
-                start -> {
+                start != null && start.score >= STORY_QUEST_START_SIMILARITY -> {
+                    storyTrace("Start ${start.score.fmt()}, pressing")
                     locations.storyQuestStartClick.click()
                     1.5.seconds.wait()
                     return
                 }
-                !onMap -> return
+                !onMap -> {
+                    storyTrace("Left the map after picking the quest (best Start ${best.fmt()})")
+                    return
+                }
                 else -> 0.5.seconds.wait()
             }
         }
+
+        storyTrace("No Start within 10 s (best ${best.fmt()}), MENU still showing")
     }
 
     /**
@@ -691,6 +704,7 @@ class AutoBattle @Inject constructor(
 
     private fun pressStoryPartyButton() {
         val (image, button) = useSameSnapIn { storyPartyButton() } ?: return
+        storyTrace("$image ${button.score.fmt()}, pressing")
         storyPartyStartPending = false
         button.region.click()
         if (image == Images.PartyBattleStart) {
@@ -724,6 +738,7 @@ class AutoBattle @Inject constructor(
         while (giveUp.elapsedNow() < 15.seconds) {
             when (useSameSnapIn { storyPartyDialog() }) {
                 StoryPartyDialog.AutoFormation -> {
+                    storyTrace("Auto formation prompt: Auto-form")
                     locations.storyAutoFormationClick.click()
                     storyPartyStartPending = true
                     2.seconds.wait()
@@ -731,8 +746,9 @@ class AutoBattle @Inject constructor(
                 }
                 StoryPartyDialog.Notice -> {
                     // Tap the button where it was found: its height depends on the dialog
-                    locations.storyPartyCloseRegion.find(images[Images.Close])
-                        ?.region?.click()
+                    val close = locations.storyPartyCloseRegion.find(images[Images.Close])
+                    storyTrace("Party notice: Close at ${close?.region?.center}")
+                    close?.region?.click()
                     storyPartyStartPending = true
                     1.seconds.wait()
 
@@ -744,6 +760,7 @@ class AutoBattle @Inject constructor(
                     ) {
                         storyBattleStartAt = null
                         storyAutoFormations++
+                        storyTrace("Conditions not met: toolbar Auto-form ($storyAutoFormations)")
                         locations.storyAutoFormationToolbarClick.click()
                         2.seconds.wait()
                     }
@@ -757,6 +774,17 @@ class AutoBattle @Inject constructor(
             }
         }
     }
+
+    /**
+     * Debug mode only: shows what story mode recognised and where it tapped.
+     */
+    private fun storyTrace(step: String) {
+        if (prefs.storyMode && prefs.platformPrefs.debugMode) {
+            messages.notify(ScriptNotify.StoryStep(step))
+        }
+    }
+
+    private fun Double.fmt() = "%.2f".format(this)
 
     private fun isStoryQuestStartConfirm() =
         prefs.storyMode && locations.storyQuestStartRegion.exists(images[Images.StoryQuestStart], similarity = STORY_BUTTON_SIMILARITY)
@@ -779,8 +807,10 @@ class AutoBattle @Inject constructor(
         }
 
         if (button != null) {
+            storyTrace("Unknown screen: button at ${button.region.center}")
             button.region.click()
         } else {
+            storyTrace("Unknown screen: tapping the middle")
             locations.middleOfScreenClick.click()
         }
 
@@ -860,7 +890,10 @@ class AutoBattle @Inject constructor(
         when {
             closeScreen -> throw BattleExitException(ExitReason.LimitRuns(state.runs))
             inventoryFull -> throw BattleExitException(ExitReason.InventoryFull)
-            confirmPodUsage -> locations.ordealCallConfirmPodUseRegion.center.click()
+            confirmPodUsage -> {
+                storyTrace("Ordeal Call pod confirmation: pressing")
+                locations.ordealCallConfirmPodUseRegion.center.click()
+            }
         }
 
         refill.refill()
@@ -885,5 +918,7 @@ class AutoBattle @Inject constructor(
         const val STORY_BUTTON_SIMILARITY = 0.7
         // While waiting for the start confirmation only; the best false match there is 0.33
         const val STORY_QUEST_START_SIMILARITY = 0.6
+        // Lowest score the trace reports
+        const val STORY_TRACE_SIMILARITY = 0.4
     }
 }

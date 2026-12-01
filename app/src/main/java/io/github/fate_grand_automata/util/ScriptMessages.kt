@@ -135,6 +135,11 @@ class ScriptMessages @Inject constructor(
                 )
             }
 
+            is ScriptNotify.StoryStep -> {
+                toast("Story: ${action.step}")
+                Timber.d("Story: ${action.step}")
+            }
+
             is ScriptNotify.BetweenRuns -> {
                 val msg = makeRefillAndRunsMessage(
                     timesRefilled = action.refills,
