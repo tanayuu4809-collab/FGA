@@ -106,6 +106,9 @@ class AutoBattle @Inject constructor(
     private var storyQuestSelectedAt: TimeSource.Monotonic.ValueTimeMark? = null
     // Story mode: since when no handler has recognised the screen
     private var storyUnknownSince: TimeSource.Monotonic.ValueTimeMark? = null
+    // Story mode: when Battle Start was last pressed, and how often this quest was auto-formed
+    private var storyBattleStartAt: TimeSource.Monotonic.ValueTimeMark? = null
+    private var storyAutoFormations = 0
     // Story mode: a party screen dialog was dismissed, so Battle Start still has to be pressed
     private var storyPartyStartPending = false
     // Story mode: index into storyNextRungs of the size NEXT was last found at
@@ -208,6 +211,7 @@ class AutoBattle @Inject constructor(
                 // spot is the MENU button
                 if (!isInMenu()) {
                     locations.menuStartQuestClick.click()
+                    storyBattleStartAt = TimeSource.Monotonic.markNow()
                     2.seconds.wait()
                 }
             },
@@ -634,6 +638,7 @@ class AutoBattle @Inject constructor(
         menu()
         storyQuestSelectedAt = TimeSource.Monotonic.markNow()
         storyNextMissingSince = null
+        storyAutoFormations = 0
 
         awaitStoryQuestStart()
     }
@@ -674,19 +679,23 @@ class AutoBattle @Inject constructor(
      * Some special quests open the edit screen, where Battle Start's spot is Decide; Decide
      * then leads to the confirmation, whose Battle Start has to be pressed as well.
      */
-    private fun storyPartyButton(): Match? {
+    private fun storyPartyButton(): Pair<Images, Match>? {
         if (!prefs.storyMode) return null
 
-        return listOf(images[Images.PartyDecide], images[Images.PartyBattleStart])
-            .firstNotNullOfOrNull {
-                locations.storyPartyButtonRegion.find(it, STORY_BUTTON_SIMILARITY)
+        return listOf(Images.PartyDecide, Images.PartyBattleStart)
+            .firstNotNullOfOrNull { image ->
+                locations.storyPartyButtonRegion.find(images[image], STORY_BUTTON_SIMILARITY)
+                    ?.let { image to it }
             }
     }
 
     private fun pressStoryPartyButton() {
-        val button = useSameSnapIn { storyPartyButton() } ?: return
+        val (image, button) = useSameSnapIn { storyPartyButton() } ?: return
         storyPartyStartPending = false
         button.region.click()
+        if (image == Images.PartyBattleStart) {
+            storyBattleStartAt = TimeSource.Monotonic.markNow()
+        }
         2.seconds.wait()
     }
 
@@ -726,6 +735,19 @@ class AutoBattle @Inject constructor(
                         ?.region?.click()
                     storyPartyStartPending = true
                     1.seconds.wait()
+
+                    // A notice answering Battle Start says the party breaks the quest's
+                    // formation conditions: let the game build one that fits
+                    val startedAt = storyBattleStartAt
+                    if (startedAt != null && startedAt.elapsedNow() < STORY_UNMET_CONDITIONS_WINDOW &&
+                        storyAutoFormations < STORY_MAX_AUTO_FORMATIONS
+                    ) {
+                        storyBattleStartAt = null
+                        storyAutoFormations++
+                        locations.storyAutoFormationToolbarClick.click()
+                        2.seconds.wait()
+                    }
+
                     quietSince = TimeSource.Monotonic.markNow()
                 }
                 null -> {
@@ -797,6 +819,7 @@ class AutoBattle @Inject constructor(
         partySelection.selectParty()
 
         locations.menuStartQuestClick.click()
+        storyBattleStartAt = TimeSource.Monotonic.markNow()
 
         2.seconds.wait()
 
@@ -854,6 +877,9 @@ class AutoBattle @Inject constructor(
         val STORY_NEXT_GIVE_UP = 20.seconds
         val STORY_QUEST_SELECT_GRACE = 8.seconds
         val STORY_UNKNOWN_SCREEN_WAIT = 8.seconds
+        // Battle Start can be pressed from startQuest(), which then waits ~7 s more
+        val STORY_UNMET_CONDITIONS_WINDOW = 12.seconds
+        const val STORY_MAX_AUTO_FORMATIONS = 3
         // Dialog buttons cut from 960x540 screenshots; device captures are sharper and score
         // lower. Their best false match over the reference screenshots is 0.5.
         const val STORY_BUTTON_SIMILARITY = 0.7
