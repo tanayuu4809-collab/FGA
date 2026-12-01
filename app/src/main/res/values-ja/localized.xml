@@ -673,4 +673,5 @@
     <string name="p_share_logs_summary">"FGAの直近のログをテキストで送ります。うまく動かない原因を調べるのに使います。"</string>
     <string name="split_screen_layout_squeezed">"（押しつぶされた全画面の描き方）"</string>
     <string name="split_screen_layout_window">"（ウィンドウに合わせた描き方）"</string>
+    <string name="p_show_suzune">"ミニUIに涼音ちゃんを表示"</string>
 </resources>

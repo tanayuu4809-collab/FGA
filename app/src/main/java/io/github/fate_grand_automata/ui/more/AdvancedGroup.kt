@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Card
@@ -47,6 +48,13 @@ fun LazyListScope.advancedGroup(
             title = stringResource(R.string.p_fine_tune),
             icon = icon(R.drawable.ic_tune),
             onClick = goToFineTune
+        )
+    }
+
+    item {
+        prefs.showSuzune.SwitchPreference(
+            title = stringResource(R.string.p_show_suzune),
+            icon = icon(Icons.Default.Face)
         )
     }
 

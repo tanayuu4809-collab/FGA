@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,6 +45,7 @@ fun ScriptRunnerUI(
     isRecording: Boolean
 ) {
     val hidePlayButton by prefsCore.hidePlayButton.remember()
+    val showSuzune by prefsCore.showSuzune.remember()
     val script by prefsCore.scriptMode.remember()
 
     val completedRunsCount by completedRuns.collectAsState()
@@ -63,6 +65,15 @@ fun ScriptRunnerUI(
                         onDrag(dragAmount.x, dragAmount.y)
                     }
                 }
+
+            val buttonHidden = hidePlayButton && script == ScriptModeEnum.Battle &&
+                    state == ScriptRunnerUIState.Running
+            if (showSuzune && !buttonHidden) {
+                SuzuneSprite(
+                    state = state,
+                    modifier = dragModifier.align(Alignment.Bottom)
+                )
+            }
 
             Surface(
                 color = when (state) {

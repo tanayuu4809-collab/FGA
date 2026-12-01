@@ -653,4 +653,5 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_share_logs_summary">"Sends FGA's recent log as text, to find out what went wrong."</string>
     <string name="split_screen_layout_squeezed">"(squeezed full screen layout)"</string>
     <string name="split_screen_layout_window">"(window layout)"</string>
+    <string name="p_show_suzune">"Show Suzune next to the play button"</string>
 </resources>
