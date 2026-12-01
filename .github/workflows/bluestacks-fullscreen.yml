@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -39,7 +41,12 @@ jobs:
           assert "skipStory()" in wait and "partyScreenVisible()" in wait
           result = s.split("private fun result()", 1)[1].split("private fun isInDropsScreen()", 1)[0]
           assert "times = if (prefs.screenshotBond) 5 else 15" in result
-          print("Pre-party story recovery connected; stock result tap counts preserved.")
+          import subprocess
+          original = subprocess.check_output(["git", "show", "b7f16f774a8c5f5ba00d898b6742c5deef801639:scripts/src/main/java/io/github/fate_grand_automata/scripts/entrypoints/AutoBattle.kt"], text=True)
+          def reward_block(code):
+              return code.split("private fun isInResult()", 1)[1].split("private fun isInOrdealCallConfirmPodUseScreen()", 1)[0]
+          assert reward_block(s) == reward_block(original), "Stock result handling changed"
+          print("Pre-party story recovery connected; stock result handlers identical.")
           PY
       - name: Compile, unit tests and debug APK for x86/ARM emulators
         env:
