@@ -19,7 +19,7 @@ sealed class ScriptNotify {
     /**
      * Story mode trace for debug mode: what was recognised and where it tapped.
      */
-    class StoryStep(val step: String) : ScriptNotify()
+    class StoryStep(val step: String, val toast: Boolean) : ScriptNotify()
 }
 
 sealed class ScriptLog {

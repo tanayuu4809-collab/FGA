@@ -136,8 +136,10 @@ class ScriptMessages @Inject constructor(
             }
 
             is ScriptNotify.StoryStep -> {
-                toast("Story: ${action.step}")
-                Timber.d("Story: ${action.step}")
+                if (action.toast) {
+                    toast("Story: ${action.step}")
+                }
+                Timber.i("Story: ${action.step}")
             }
 
             is ScriptNotify.BetweenRuns -> {

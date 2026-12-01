@@ -30,6 +30,7 @@ enum class Images(val path: String) {
     StoryBackClose("story_back_close.png"),
     PartyDecide("party_decide.png"),
     PartyBattleStart("party_battle_start.png"),
+    PartyStartSuffix("party_start_suffix.png"),
     Menu("menu.png"),
     Stamina("stamina.png"),
     Result("result.png"),

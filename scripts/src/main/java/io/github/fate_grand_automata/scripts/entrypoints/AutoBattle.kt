@@ -800,7 +800,10 @@ class AutoBattle @Inject constructor(
     private fun storyPartyButton(): Pair<Images, Match>? {
         if (!prefs.storyMode) return null
 
-        return listOf(Images.PartyDecide, Images.PartyBattleStart)
+        // Some quests label the confirmation's button "Start Quest" (クエスト開始) instead of
+        // "Battle Start" (バトル開始): the shared 開始, cut from the Battle Start template, finds
+        // it (1.0 on every party confirmation, at most 0.52 elsewhere)
+        return listOf(Images.PartyDecide, Images.PartyBattleStart, Images.PartyStartSuffix)
             .firstNotNullOfOrNull { image ->
                 locations.storyPartyButtonRegion.find(images[image], STORY_BUTTON_SIMILARITY)
                     ?.let { image to it }
@@ -833,7 +836,7 @@ class AutoBattle @Inject constructor(
         storyTrace("$image ${button.score.fmt()}, pressing")
         storyPartyStartPending = false
         button.region.click()
-        if (image == Images.PartyBattleStart) {
+        if (image != Images.PartyDecide) {
             storyBattleStartAt = TimeSource.Monotonic.markNow()
         }
 
@@ -867,9 +870,14 @@ class AutoBattle @Inject constructor(
         } else STORY_BUTTON_SIMILARITY
     }
 
-    private fun battleStartScore(): Double =
+    /**
+     * How well the full "Battle Start" template fits, which drops when a dialog dims the screen.
+     * Null on screens whose button says "Start Quest" instead, where that can't be told.
+     */
+    private fun battleStartScore(): Double? =
         locations.storyPartyButtonRegion.find(images[Images.PartyBattleStart], STORY_TRACE_SIMILARITY)
-            ?.score ?: 0.0
+            ?.score
+            ?.takeIf { it >= STORY_BUTTON_SIMILARITY }
 
     /**
      * The toolbar's auto formation dialog has defeated the template on the user's emulator
@@ -878,12 +886,15 @@ class AutoBattle @Inject constructor(
      * is tapped where it sits in the three photos. Without that dimming nothing is tapped: the
      * spot is a party slot when no dialog is open.
      */
-    private fun acceptToolbarAutoFormationBlind(undimmedBattleStart: Double) {
+    private fun acceptToolbarAutoFormationBlind(undimmedBattleStart: Double?) {
         if (useSameSnapIn { storyPartyDialog() } == StoryPartyDialog.AutoFormation) return
 
         val dimmed = battleStartScore()
-        val dialogUp = undimmedBattleStart - dimmed >= STORY_DIMMED_DROP
-        storyTrace("Toolbar Auto-form: template missed, Battle Start ${undimmedBattleStart.fmt()} -> ${dimmed.fmt()}, dialog ${if (dialogUp) "up" else "not seen"}")
+        // With a "Start Quest" button there is nothing to compare: FGA pressed the toolbar
+        // button at its fixed spot, so the dialog is all but certainly up
+        val dialogUp = undimmedBattleStart == null || dimmed == null ||
+                undimmedBattleStart - dimmed >= STORY_DIMMED_DROP
+        storyTrace("Toolbar Auto-form: template missed, Battle Start ${undimmedBattleStart?.fmt()} -> ${dimmed?.fmt()}, dialog ${if (dialogUp) "up" else "not seen"}")
 
         if (dialogUp) {
             locations.storyToolbarAutoFormationAcceptClick.click()
@@ -972,8 +983,9 @@ class AutoBattle @Inject constructor(
      * Debug mode only: shows what story mode recognised and where it tapped.
      */
     private fun storyTrace(step: String) {
-        if (prefs.storyMode && prefs.platformPrefs.debugMode) {
-            messages.notify(ScriptNotify.StoryStep(step))
+        if (prefs.storyMode) {
+            // Always logged, so "Share log" shows what happened; a toast only in debug mode
+            messages.notify(ScriptNotify.StoryStep(step, toast = prefs.platformPrefs.debugMode))
         }
     }
 
