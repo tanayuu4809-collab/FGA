@@ -118,12 +118,13 @@ class Locations @Inject constructor(
     val storyQuestStartClick = Location(400, 1124).xFromCenter()
 
     /**
-     * Story mode, party screen of special quests: "Auto-form" on the auto formation prompt,
-     * and "Close" on notices (formation conditions or restrictions, battle hints). The hint
-     * dialog is taller, so its Close sits about 76px higher than the others'.
+     * Story mode, party screen of special quests: "Auto-form" on the auto formation prompts,
+     * and "Close" on notices (formation conditions or restrictions, battle hints). Dialog
+     * heights differ, so both buttons are searched over a tall band and tapped where found:
+     * the prompt opened from the toolbar is shorter, putting its Auto-form about 90px higher,
+     * and the hint dialog's Close sits about 76px higher than the other notices'.
      */
-    val storyAutoFormationRegion = Region(240, 1120, 680, 200).xFromCenter()
-    val storyAutoFormationClick = Location(572, 1206).xFromCenter()
+    val storyAutoFormationRegion = Region(240, 1000, 680, 320).xFromCenter()
     val storyPartyCloseRegion = Region(-200, 1020, 400, 300).xFromCenter()
 
     /**

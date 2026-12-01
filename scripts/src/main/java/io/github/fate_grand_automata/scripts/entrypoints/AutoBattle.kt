@@ -768,8 +768,12 @@ class AutoBattle @Inject constructor(
         while (giveUp.elapsedNow() < 15.seconds) {
             when (useSameSnapIn { storyPartyDialog() }) {
                 StoryPartyDialog.AutoFormation -> {
-                    storyTrace("Auto formation prompt: Auto-form")
-                    locations.storyAutoFormationClick.click()
+                    val button = locations.storyAutoFormationRegion.find(
+                        images[Images.StoryAutoFormation],
+                        STORY_BUTTON_SIMILARITY
+                    )
+                    storyTrace("Auto formation prompt: Auto-form at ${button?.region?.center}")
+                    button?.region?.click()
                     storyPartyStartPending = true
                     2.seconds.wait()
                     quietSince = TimeSource.Monotonic.markNow()
