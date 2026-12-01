@@ -23,9 +23,12 @@ import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Location
 import io.github.lib_automata.Match
+import io.github.lib_automata.Pattern
 import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.dagger.ScriptScope
+import io.github.lib_automata.size
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -490,10 +493,35 @@ class AutoBattle @Inject constructor(
     private fun isRankUp() =
         images[Images.RankUp] in locations.rankUpRegion
 
+    /**
+     * The NEXT label is drawn at different sizes: 3D chapter maps (e.g. Lostbelt 7) zoom out
+     * to roughly half the size of flat maps, and a template only matches within about 5% of
+     * its own size. So both templates are tried at a ladder of sizes.
+     */
+    private val storyNextTemplates: List<Pattern> by lazy {
+        val big = images[Images.StoryNext]
+        val small = images[Images.StoryNextSmall]
+
+        (0..16).flatMap { step ->
+            val scale = 0.44 + 0.04 * step
+            listOfNotNull(
+                small.resize(small.size * (scale / STORY_NEXT_SMALL_SCALE)),
+                if (scale >= 0.9) big.resize(big.size * scale) else null
+            )
+        }
+    }
+
     private fun findStoryNext(): Match? =
-        listOf(images[Images.StoryNext], images[Images.StoryNext2])
+        storyNextTemplates
             .flatMap { locations.storyNextSearchRegion.findAll(it, STORY_NEXT_SIMILARITY) }
             .maxByOrNull { it.score }
+
+    private fun storyNodeTapLocation(next: Match): Location {
+        // The node sits about 3.8 heights of the NEXT lettering below its centre, on flat
+        // and 3D maps alike
+        val below = (next.region.height * STORY_NEXT_TO_NODE_HEIGHTS).roundToInt()
+        return next.region.center + Location(0, below)
+    }
 
     /**
      * Story mode: on the chapter map, taps the node under the NEXT label and then the
@@ -515,7 +543,7 @@ class AutoBattle @Inject constructor(
         1.seconds.wait()
         val settled = findStoryNext() ?: return
 
-        (settled.region.center + locations.storyNextToNodeOffset).click()
+        storyNodeTapLocation(settled).click()
         2.seconds.wait()
 
         menu()
@@ -595,8 +623,12 @@ class AutoBattle @Inject constructor(
     }
 
     private companion object {
-        // Worst true match on the reference maps is 0.81, best false match 0.38
-        const val STORY_NEXT_SIMILARITY = 0.7
+        // Over docs/reference-images/Jp/story-map, the worst true match is 0.72 and the
+        // best false match 0.47
+        const val STORY_NEXT_SIMILARITY = 0.6
+        // story_next_small.png was cut from a map drawn at 0.7x the size of story_next.png
+        const val STORY_NEXT_SMALL_SCALE = 0.7
+        const val STORY_NEXT_TO_NODE_HEIGHTS = 3.8
         // isInMenu is checked about twice a second, so this is roughly 15 seconds
         const val STORY_NEXT_MAX_MISSES = 30
     }

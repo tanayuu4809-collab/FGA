@@ -100,10 +100,8 @@ class Locations @Inject constructor(
 
     /**
      * Story mode: the NEXT label floats above the next main-story node on the chapter map.
-     * The node itself is about 220px (1440p) below the centre of the NEXT lettering.
      */
     val storyNextSearchRegion = scriptArea
-    val storyNextToNodeOffset = Location(0, 220)
 
     /**
      * Story mode: "Close" on the repeat dialog, mirrored from [continueRegion].
