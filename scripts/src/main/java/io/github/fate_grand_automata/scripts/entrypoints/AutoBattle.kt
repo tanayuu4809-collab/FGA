@@ -200,6 +200,8 @@ class AutoBattle @Inject constructor(
         val screens: Map<() -> Boolean, () -> Unit> = mapOf(
             { connectionRetry.needsToRetry() } to { connectionRetry.retry() },
             { isStoryNotice() } to { closeStoryNotice() },
+            // After the X: pages that have both are closed rather than paged through
+            { isStoryNoticeNext() } to { nextStoryNoticePage() },
             // before isInMenu: the MENU button stays visible behind this dialog
             { isStoryQuestStartConfirm() } to {
                 storyTrace("Start (main loop)")
@@ -830,6 +832,18 @@ class AutoBattle @Inject constructor(
             ?: return
         storyTrace("Notice: X ${close.score.fmt()}")
         close.region.click()
+        1.seconds.wait()
+    }
+
+    private fun isStoryNoticeNext() =
+        prefs.storyMode &&
+                locations.storyNoticeNextRegion.exists(images[Images.StoryNoticeNext], similarity = STORY_BUTTON_SIMILARITY)
+
+    private fun nextStoryNoticePage() {
+        val next = locations.storyNoticeNextRegion.find(images[Images.StoryNoticeNext], STORY_BUTTON_SIMILARITY)
+            ?: return
+        storyTrace("Notice: Next ${next.score.fmt()}")
+        next.region.click()
         1.seconds.wait()
     }
 

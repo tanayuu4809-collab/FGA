@@ -151,6 +151,11 @@ class Locations @Inject constructor(
     val storyNoticeCloseRegion = Region(-200, 0, 200, 180).xFromRight()
 
     /**
+     * Story mode: "Next" on paged notices (e.g. the Grand Battle introduction).
+     */
+    val storyNoticeNextRegion = Region(-560, -180, 560, 180).xFromRight().yFromBottom()
+
+    /**
      * Story mode: "Close" on the repeat dialog, mirrored from [continueRegion].
      */
     val storyRepeatCloseRegion = Region(-920, 1000, 800, 300).xFromCenter()
