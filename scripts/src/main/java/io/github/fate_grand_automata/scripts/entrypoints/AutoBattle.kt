@@ -102,6 +102,8 @@ class AutoBattle @Inject constructor(
     // Story mode: since when the chapter map has been showing without a NEXT label
     private var storyNextMissingSince: TimeSource.Monotonic.ValueTimeMark? = null
     private var storyNextLastMiss: TimeSource.Monotonic.ValueTimeMark? = null
+    // Story mode: when a quest was last picked from the list
+    private var storyQuestSelectedAt: TimeSource.Monotonic.ValueTimeMark? = null
     // Story mode: a party screen dialog was dismissed, so Battle Start still has to be pressed
     private var storyPartyStartPending = false
     // Story mode: index into storyNextRungs of the size NEXT was last found at
@@ -581,6 +583,14 @@ class AutoBattle @Inject constructor(
      * e.g. at the end of a chapter or when the map scrolled the label out of view.
      */
     private fun storyMap() {
+        // Right after picking a quest, MENU is still visible behind the start confirmation,
+        // and so is the quest list's own NEXT badge. Leave the screen to the dialog handlers.
+        val selected = storyQuestSelectedAt
+        if (selected != null && selected.elapsedNow() < STORY_QUEST_SELECT_GRACE) {
+            0.5.seconds.wait()
+            return
+        }
+
         val next = findStoryNext()
         if (next == null) {
             // Misses only count while they are back to back: any other screen in between
@@ -609,6 +619,8 @@ class AutoBattle @Inject constructor(
         2.seconds.wait()
 
         menu()
+        storyQuestSelectedAt = TimeSource.Monotonic.markNow()
+        storyNextMissingSince = null
     }
 
     private enum class StoryPartyDialog { AutoFormation, FormationConditions }
@@ -618,7 +630,7 @@ class AutoBattle @Inject constructor(
      */
     private fun storyPartyDialog(): StoryPartyDialog? = when {
         !prefs.storyMode -> null
-        findImage(locations.storyAutoFormationRegion, Images.StoryAutoFormation) ->
+        locations.storyAutoFormationRegion.exists(images[Images.StoryAutoFormation], similarity = STORY_BUTTON_SIMILARITY) ->
             StoryPartyDialog.AutoFormation
         findImage(locations.storyPartyCloseRegion, Images.Close) ->
             StoryPartyDialog.FormationConditions
@@ -656,7 +668,7 @@ class AutoBattle @Inject constructor(
     }
 
     private fun isStoryQuestStartConfirm() =
-        prefs.storyMode && findImage(locations.storyQuestStartRegion, Images.StoryQuestStart)
+        prefs.storyMode && locations.storyQuestStartRegion.exists(images[Images.StoryQuestStart], similarity = STORY_BUTTON_SIMILARITY)
 
     /**
      * Story mode never repeats a quest: the next one is a different node on the map.
@@ -745,5 +757,9 @@ class AutoBattle @Inject constructor(
         const val STORY_NEXT_TO_NODE_HEIGHTS = 3.8
         val STORY_NEXT_FULL_SCAN_INTERVAL = 3.seconds
         val STORY_NEXT_GIVE_UP = 20.seconds
+        val STORY_QUEST_SELECT_GRACE = 8.seconds
+        // Dialog buttons cut from 960x540 screenshots; device captures are sharper and score
+        // lower. Their best false match over the reference screenshots is 0.5.
+        const val STORY_BUTTON_SIMILARITY = 0.7
     }
 }
