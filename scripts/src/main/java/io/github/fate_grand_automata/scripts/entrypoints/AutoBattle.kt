@@ -102,6 +102,10 @@ class AutoBattle @Inject constructor(
     // Story mode: since when the chapter map has been showing without a NEXT label
     private var storyNextMissingSince: TimeSource.Monotonic.ValueTimeMark? = null
     private var storyNextLastMiss: TimeSource.Monotonic.ValueTimeMark? = null
+    // Story mode: back presses since NEXT was last seen, and whether the last one reached the
+    // Terminal
+    private var storyBackPresses = 0
+    private var storyAtTerminal = false
     // Story mode: when a quest was last picked from the list
     private var storyQuestSelectedAt: TimeSource.Monotonic.ValueTimeMark? = null
     // Story mode: since when no handler has recognised the screen
@@ -292,7 +296,9 @@ class AutoBattle @Inject constructor(
         showRefillsAndRunsMessage()
 
         // Click uppermost quest
-        if (prefs.storyMode) {
+        // The upstream spot is the reward icon of story quest banners, and of every banner in a
+        // split screen, where the banners sit further left
+        if (prefs.storyMode || prefs.isSplitScreen) {
             storyTrace("Picking the uppermost quest")
             locations.storyQuestPickClick.click()
         } else locations.menuSelectQuestClick.click()
@@ -596,6 +602,18 @@ class AutoBattle @Inject constructor(
         }
     }
 
+    /**
+     * The top-left back button of the chapter map ("Terminal") or of its open quest list
+     * ("Close"). In a split screen it sits further right, so a wide band is searched.
+     */
+    private fun findStoryBack(): Pair<Images, Match>? = useSameSnapIn {
+        listOf(Images.StoryBackClose, Images.StoryBackTerminal)
+            .firstNotNullOfOrNull { image ->
+                locations.storyBackRegion.find(images[image], STORY_BUTTON_SIMILARITY)
+                    ?.let { image to it }
+            }
+    }
+
     private fun storyNodeTapLocation(next: Match): Location {
         // The node sits about 3.8 heights of the NEXT lettering below its centre, on flat
         // and 3D maps alike
@@ -624,12 +642,33 @@ class AutoBattle @Inject constructor(
         if (next == null) {
             // Misses only count while they are back to back: any other screen in between
             // (a popup, a quest) starts a new window
+            val now = TimeSource.Monotonic.markNow()
             val lastMiss = storyNextLastMiss
-            storyNextLastMiss = TimeSource.Monotonic.markNow()
-            if (lastMiss == null || lastMiss.elapsedNow() > STORY_NEXT_FULL_SCAN_INTERVAL * 2) {
-                storyNextMissingSince = TimeSource.Monotonic.markNow()
+            storyNextLastMiss = now
+            val missingSince = storyNextMissingSince
+                ?.takeIf { lastMiss != null && lastMiss.elapsedNow() <= STORY_NEXT_FULL_SCAN_INTERVAL * 2 }
+                ?: now.also { storyNextMissingSince = it }
+
+            // No NEXT on this screen (a cleared chapter's map, an open quest list, NEXT out of
+            // view, or a chapter just finished): go back towards the Terminal, which shows
+            // NEXT on the next chapter. Entering a chapter also centres its map on the player.
+            if (missingSince.elapsedNow() > STORY_BACK_AFTER && storyBackPresses < STORY_MAX_BACK_PRESSES) {
+                val back = findStoryBack()
+                if (back != null) {
+                    val (image, match) = back
+                    storyBackPresses++
+                    storyTrace("No NEXT: pressing $image ($storyBackPresses)")
+                    match.region.click()
+                    if (image == Images.StoryBackTerminal) storyAtTerminal = true
+                    storyNextMissingSince = TimeSource.Monotonic.markNow()
+                    // The next screen may draw NEXT at another size
+                    storyNextRung = null
+                    storyNextFullScan = null
+                    2.seconds.wait()
+                    return
+                }
             }
-            val missingSince = storyNextMissingSince ?: return
+
             if (missingSince.elapsedNow() > STORY_NEXT_GIVE_UP) {
                 throw BattleExitException(ExitReason.StoryNextNotFound)
             }
@@ -638,6 +677,7 @@ class AutoBattle @Inject constructor(
             return
         }
         storyNextMissingSince = null
+        storyBackPresses = 0
 
         // The map pans and the label bobs after returning from a quest; let it settle,
         // then re-read the position so the tap lands on the node.
@@ -646,6 +686,15 @@ class AutoBattle @Inject constructor(
 
         storyTrace("NEXT ${settled.score.fmt()} at ${settled.region.center}, tapping node")
         storyNodeTapLocation(settled).click()
+
+        // On the Terminal, NEXT marks the next chapter: tapping it opens the chapter's map,
+        // where the next pass finds the chapter's own NEXT. There is no quest list to pick from.
+        if (storyAtTerminal) {
+            storyAtTerminal = false
+            storyTrace("Entering the chapter from the Terminal")
+            3.seconds.wait()
+            return
+        }
         // The quest list slides in
         (if (prefs.storyFastStart) 1.5.seconds else 2.seconds).wait()
 
@@ -970,6 +1019,8 @@ class AutoBattle @Inject constructor(
         val STORY_NEXT_FULL_SCAN_INTERVAL = 3.seconds
         val STORY_NEXT_GIVE_UP = 20.seconds
         val STORY_QUEST_SELECT_GRACE = 8.seconds
+        val STORY_BACK_AFTER = 8.seconds
+        const val STORY_MAX_BACK_PRESSES = 2
         val STORY_UNKNOWN_SCREEN_WAIT = 8.seconds
         // Battle Start can be pressed from startQuest(), which then waits ~7 s more
         val STORY_UNMET_CONDITIONS_WINDOW = 12.seconds
