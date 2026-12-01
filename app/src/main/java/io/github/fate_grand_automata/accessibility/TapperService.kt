@@ -90,7 +90,11 @@ class TapperService : AccessibilityService() {
      * Needs `flagRetrieveInteractiveWindows`, `flagIncludeNotImportantViews` and
      * `canRetrieveWindowContent` in tapper_service.xml.
      */
-    fun findFgoContentBounds(): Rect? =
+    enum class BoundsSource { Surface, Content, Window }
+
+    data class FgoBounds(val rect: Rect, val source: BoundsSource)
+
+    fun findFgoContentBounds(): FgoBounds? =
         try {
             findFgoWindow()?.let { (window, root) ->
                 val surface = root?.let { findSurface(it, depth = 0) }
@@ -98,7 +102,13 @@ class TapperService : AccessibilityService() {
                 val windowBounds = Rect().also { window.getBoundsInScreen(it) }
                 Timber.v("FGO window $windowBounds, content $rootBounds, surface $surface")
 
-                listOfNotNull(surface, rootBounds, windowBounds).firstOrNull { !it.isEmpty }
+                listOf(
+                    surface to BoundsSource.Surface,
+                    rootBounds to BoundsSource.Content,
+                    windowBounds to BoundsSource.Window
+                ).firstNotNullOfOrNull { (rect, source) ->
+                    rect?.takeIf { !it.isEmpty }?.let { FgoBounds(it, source) }
+                }
             }
         } catch (e: Exception) {
             Timber.e(e, "Failed to read the FGO window")

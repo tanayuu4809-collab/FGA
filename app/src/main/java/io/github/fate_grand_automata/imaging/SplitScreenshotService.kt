@@ -28,7 +28,7 @@ class SplitScreenshotService(
         // FGO can move while a run goes on, e.g. when the other app changes and the divider
         // with it; and if it wasn't found, keep looking
         if (splitScreen.fgoContent == null || lastRefresh.elapsedNow() > 3.seconds) {
-            splitScreen.refresh()
+            splitScreen.refresh(screenshot)
             lastRefresh = TimeSource.Monotonic.markNow()
         }
         val content = splitScreen.fgoContent
@@ -56,6 +56,11 @@ class SplitScreenshotService(
      */
     fun calibrate(templates: List<Pattern>) =
         splitScreen.calibrate(original.takeScreenshot(), templates)
+
+    /**
+     * Finds FGO again, also on the screen as it is now; see [SplitScreen.refresh].
+     */
+    fun refreshFgo() = splitScreen.refresh(original.takeScreenshot())
 
     override fun startRecording() = original.startRecording()
 

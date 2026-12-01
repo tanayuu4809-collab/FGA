@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.imaging
 
+import org.opencv.core.MatOfDouble
 import android.graphics.Bitmap
 import io.github.lib_automata.Match
 import io.github.lib_automata.Pattern
@@ -47,6 +48,30 @@ class DroidCvPattern(
 
     override fun toString() =
         tag.ifBlank { super.toString() }
+
+    /**
+     * How much each row varies, from a copy shrunk to [sampleWidth] columns: about 0 for a row of
+     * one colour, like a status bar or a split screen divider. Used to find FGO in a split screen.
+     */
+    fun rowSpreads(sampleWidth: Int = 90): DoubleArray {
+        val small = Mat()
+        val mean = MatOfDouble()
+        val spread = MatOfDouble()
+        try {
+            Imgproc.resize(mat, small, CvSize(sampleWidth.toDouble(), mat.rows().toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
+
+            return DoubleArray(small.rows()) { y ->
+                val row = small.row(y)
+                Core.meanStdDev(row, mean, spread)
+                row.release()
+                spread.get(0, 0)[0]
+            }
+        } finally {
+            small.release()
+            mean.release()
+            spread.release()
+        }
+    }
 
     override fun close() {
         if (ownsMat) {

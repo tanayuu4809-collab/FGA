@@ -433,7 +433,8 @@ class ScriptManager @Inject constructor(
 
         if (prefsCore.gameAreaMode.get() == GameAreaMode.Split) {
             // What the game area will be for this run, so a wrong one is visible right away
-            val bounds = splitScreen.refresh()
+            val bounds = (screenshotService as? SplitScreenshotService)?.refreshFgo()
+                ?: splitScreen.refresh()
 
             // How FGO draws into its window can change, e.g. with device settings: match common
             // screens against each layout and keep the one that fits for this run
@@ -462,7 +463,10 @@ class ScriptManager @Inject constructor(
 
             val text = if (bounds == null) {
                 context.getString(R.string.split_screen_fgo_window_not_found)
-            } else context.getString(R.string.split_screen_fgo_window, "${bounds.toShortString()} $layout")
+            } else context.getString(
+                R.string.split_screen_fgo_window,
+                "${bounds.toShortString()} [${splitScreen.source}] $layout"
+            )
             Timber.i(text)
             messages.toast(text)
         }
