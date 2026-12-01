@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.util
 
+import timber.log.Timber
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -26,7 +27,20 @@ object GithubUpdater {
     private const val TAG_PREFIX = "story-mode-"
     private const val RELEASES = "https://github.com/$REPO/releases/download"
 
-    data class Release(val tag: String, val runNumber: Int, val apkUrl: String)
+    /**
+     * [apkUrls] in order of preference: the APK for this device's ABI (a quarter to a half of
+     * the size), then the universal one, which older releases only have.
+     */
+    data class Release(val tag: String, val runNumber: Int, val apkUrls: List<String>)
+
+    private val abiSuffix: String?
+        get() = Build.SUPPORTED_ABIS.firstNotNullOfOrNull {
+            when (it) {
+                "arm64-v8a" -> "arm64"
+                "x86_64" -> "x86_64"
+                else -> null
+            }
+        }
 
     /**
      * The run number this build came from: the workflow sets the version name to
@@ -88,7 +102,14 @@ object GithubUpdater {
             conn.disconnect()
         }
 
-        Release("$TAG_PREFIX$run", run, "$base/FGA-STORY-MODE.apk")
+        Release(
+            "$TAG_PREFIX$run",
+            run,
+            listOfNotNull(
+                abiSuffix?.let { "$base/FGA-STORY-MODE-$it.apk" },
+                "$base/FGA-STORY-MODE.apk"
+            )
+        )
     }
 
     private fun updateFile(context: Context) =
@@ -103,7 +124,14 @@ object GithubUpdater {
         onProgress: (Float?) -> Unit
     ): File = withContext(Dispatchers.IO) {
         val target = updateFile(context)
-        val conn = get(release.apkUrl)
+        val conn = release.apkUrls.firstNotNullOfOrNull { url ->
+            try {
+                get(url).also { Timber.i("Updating from $url") }
+            } catch (e: Exception) {
+                Timber.w(e, "Couldn't get $url")
+                null
+            }
+        } ?: error("GitHub: no APK to download")
 
         try {
             val total = conn.contentLengthLong.takeIf { it > 0 }

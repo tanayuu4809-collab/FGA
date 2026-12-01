@@ -29,12 +29,12 @@ jobs:
             exit 1
           fi
           run=$(echo "$src" | cut -d- -f3)
-          gh release download "$src" --pattern FGA-STORY-MODE.apk
+          gh release download "$src" --pattern 'FGA-STORY-MODE*.apk'
           echo "$run" > version.txt
           if ! gh release view story-mode-stable >/dev/null 2>&1; then
             gh release create story-mode-stable --target "$GITHUB_SHA" --title "Story mode (stable)" --notes "The stable story mode APK; the in-app updater reads version.txt and FGA-STORY-MODE.apk from here." --prerelease
           fi
-          gh release upload story-mode-stable FGA-STORY-MODE.apk version.txt --clobber
+          gh release upload story-mode-stable FGA-STORY-MODE*.apk version.txt --clobber
           gh release edit story-mode-stable --notes "The stable story mode APK (build $run, from $src); the in-app updater reads version.txt and FGA-STORY-MODE.apk from here."
 
   build:
@@ -66,20 +66,43 @@ jobs:
           set -euo pipefail
           ./gradlew --no-daemon -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' :scripts:test :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk FGA-STORY-MODE.apk
+      - name: Per-ABI APKs
+        run: |
+          set -euo pipefail
+          # The universal debug APK is ~255 MB, 218 MB of it native libraries for four ABIs,
+          # too big for some phones to download. Strip it down to one ABI and re-sign with the
+          # same debug key, so these install over the universal APK and vice versa.
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          slim() {
+            abi=$1; out=$2
+            cp FGA-STORY-MODE.apk slim.apk
+            for a in arm64-v8a armeabi-v7a x86 x86_64; do
+              if [ "$a" != "$abi" ]; then zip -q -d slim.apk "lib/$a/*" || true; fi
+            done
+            zip -q -d slim.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
+            "$BT/zipalign" -p -f 4 slim.apk aligned.apk
+            "$BT/apksigner" sign --ks app/fgadebug.keystore --ks-pass pass:123abc \
+              --ks-key-alias fgadebug --key-pass pass:123abc --out "$out" aligned.apk
+            "$BT/apksigner" verify "$out"
+            rm slim.apk aligned.apk
+          }
+          slim arm64-v8a FGA-STORY-MODE-arm64.apk
+          slim x86_64 FGA-STORY-MODE-x86_64.apk
+          ls -l FGA-STORY-MODE*.apk
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: FGA-STORY-MODE
-          path: FGA-STORY-MODE.apk
+          path: FGA-STORY-MODE*.apk
           if-no-files-found: error
       - name: Publish APK release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="story-mode-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" FGA-STORY-MODE.apk --target "$GITHUB_SHA" --title "Story mode $tag" --notes "Story mode: follows the NEXT marker on the chapter map. Not yet tested on a device." --prerelease
+          gh release create "$tag" FGA-STORY-MODE.apk FGA-STORY-MODE-arm64.apk FGA-STORY-MODE-x86_64.apk --target "$GITHUB_SHA" --title "Story mode $tag" --notes "Story mode: follows the NEXT marker on the chapter map. Not yet tested on a device." --prerelease
           # Fixed download URLs for the in-app updater, which avoids the rate-limited REST API
           echo "$GITHUB_RUN_NUMBER" > version.txt
           if ! gh release view story-mode-latest >/dev/null 2>&1; then
             gh release create story-mode-latest --target "$GITHUB_SHA" --title "Story mode (latest)" --notes "Always the newest story mode APK; the in-app updater reads version.txt and FGA-STORY-MODE.apk from here." --prerelease
           fi
-          gh release upload story-mode-latest FGA-STORY-MODE.apk version.txt --clobber
+          gh release upload story-mode-latest FGA-STORY-MODE.apk FGA-STORY-MODE-arm64.apk FGA-STORY-MODE-x86_64.apk version.txt --clobber
