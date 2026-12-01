@@ -14,6 +14,7 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.ListPreference
 import io.github.fate_grand_automata.ui.prefs.SingleSelectChipPreference
+import io.github.fate_grand_automata.ui.prefs.StepperPreference
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.util.stringRes
 
@@ -47,6 +48,15 @@ fun LazyListScope.battleGroup(
             title = stringResource(R.string.p_story_mode),
             summary = stringResource(R.string.p_story_mode_summary),
             icon = icon(Icons.Default.FastForward)
+        )
+    }
+
+    item {
+        prefs.storyScanInterval.StepperPreference(
+            title = stringResource(R.string.p_story_scan_interval),
+            icon = icon(R.drawable.ic_time),
+            valueRange = 5..50,
+            valueRepresentation = { "${it / 10}.${it % 10}s" }
         )
     }
 

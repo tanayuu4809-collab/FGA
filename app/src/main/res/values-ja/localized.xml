@@ -659,4 +659,5 @@
     <string name="p_github_update_needs_permission">"FGAにアプリのインストールを許可してから、もう一度押してください。"</string>
     <string name="p_github_update_launched">"インストール画面を開きました。"</string>
     <string name="p_github_update_failed">"更新できませんでした：%1$s（インストール済みのビルド：%2$s）"</string>
+    <string name="p_story_scan_interval">"ストーリーモード：画面を読み取る間隔（長いほど軽く、反応は遅くなります）"</string>
 </resources>

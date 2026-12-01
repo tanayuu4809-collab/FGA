@@ -70,6 +70,8 @@ class PreferencesImpl @Inject constructor(
 
     override var storyMode by prefs.storyMode
 
+    override val storyScanInterval by prefs.storyScanInterval.map { (it * 100).milliseconds }
+
     override val withdrawEnabled by prefs.withdrawEnabled
 
     override val stopOnCEGet by prefs.stopOnCEGet

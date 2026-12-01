@@ -639,4 +639,5 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_github_update_needs_permission">"Allow FGA to install apps, then tap again."</string>
     <string name="p_github_update_launched">"Opened the installer."</string>
     <string name="p_github_update_failed">"Update failed: %1$s (installed build: %2$s)"</string>
+    <string name="p_story_scan_interval">"Story mode: seconds between screen checks (higher is lighter, slower to react)"</string>
 </resources>

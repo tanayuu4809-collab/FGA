@@ -14,6 +14,7 @@ interface IPreferences {
     var selectedBattleConfig: IBattleConfig
     val storySkip: Boolean
     var storyMode: Boolean
+    val storyScanInterval: Duration
     val withdrawEnabled: Boolean
     val stopOnCEGet: Boolean
     val stopOnFirstClearRewards: Boolean
