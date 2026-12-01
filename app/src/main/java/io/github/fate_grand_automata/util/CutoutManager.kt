@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.util
 import android.app.Activity
 import android.os.Build
 import android.view.Surface
-import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.lib_automata.Region
@@ -16,6 +15,7 @@ import javax.inject.Singleton
 class CutoutManager @Inject constructor(
     private val display: DisplayHelper,
     private val prefsCore: PrefsCore,
+    private val splitScreen: SplitScreen,
 ) {
     private data class Cutout(val L: Int = 0, val T: Int = 0, val R: Int = 0, val B: Int = 0) {
         companion object {
@@ -91,15 +91,9 @@ class CutoutManager @Inject constructor(
                 Region(x, t, w - l - r, h - t - b)
             }
 
-            GameAreaMode.Split -> {
-                val bounds = TapperService.instance?.findFgoWindowBounds()
-                if (bounds == null) {
-                    Timber.w("Split screen: FGO's window not found, using the whole screen")
-                    Region(0, 0, w, h)
-                } else {
-                    Region(bounds.left, bounds.top, bounds.width(), bounds.height())
-                }
-            }
+            // FGA sees FGO as a full landscape screen; see SplitScreen. Where FGO really is gets
+            // looked up when a run starts (ScriptManager), not here: this runs on every tap.
+            GameAreaMode.Split -> splitScreen.virtualRegion
         }
     }
 }

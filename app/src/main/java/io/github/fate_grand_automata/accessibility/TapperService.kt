@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
@@ -76,29 +77,47 @@ class TapperService : AccessibilityService() {
     }
 
     /**
-     * Where FGO's window is on screen, for [GameAreaMode.Split]. Null when no window of a
-     * known FGO package is showing.
+     * Where FGO draws on screen, for [GameAreaMode.Split]; null when no window of a known FGO
+     * package is showing.
      *
-     * Needs `flagRetrieveInteractiveWindows` and `canRetrieveWindowContent` in
-     * tapper_service.xml; the window root is what tells which app a window belongs to.
+     * The game draws into a SurfaceView, which can be smaller than its window: in a portrait
+     * split screen, the window reaches under the status bar while the game starts below it.
+     * So the SurfaceView's bounds are preferred, then the window content's, then the window's.
+     *
+     * Needs `flagRetrieveInteractiveWindows`, `flagIncludeNotImportantViews` and
+     * `canRetrieveWindowContent` in tapper_service.xml.
      */
-    fun findFgoWindowBounds(): Rect? =
+    fun findFgoContentBounds(): Rect? =
         try {
             windows.firstNotNullOfOrNull { window ->
-                val packageName = window.root?.packageName?.toString()
-                    ?: return@firstNotNullOfOrNull null
-
-                if (GameServers.fromPackageName(packageName) == null) {
+                val root = window.root ?: return@firstNotNullOfOrNull null
+                val packageName = root.packageName?.toString()
+                if (packageName == null || GameServers.fromPackageName(packageName) == null) {
                     return@firstNotNullOfOrNull null
                 }
 
-                Rect().also { window.getBoundsInScreen(it) }
-                    .takeIf { !it.isEmpty }
+                val surface = findSurface(root, depth = 0)
+                val rootBounds = Rect().also { root.getBoundsInScreen(it) }
+                val windowBounds = Rect().also { window.getBoundsInScreen(it) }
+                Timber.i("FGO window $windowBounds, content $rootBounds, surface $surface")
+
+                listOfNotNull(surface, rootBounds, windowBounds).firstOrNull { !it.isEmpty }
             }
         } catch (e: Exception) {
             Timber.e(e, "Failed to read the FGO window")
             null
         }
+
+    private fun findSurface(node: AccessibilityNodeInfo, depth: Int): Rect? {
+        if (node.className?.contains("SurfaceView") == true) {
+            return Rect().also { node.getBoundsInScreen(it) }.takeIf { !it.isEmpty }
+        }
+        if (depth >= 6) return null
+
+        return (0 until node.childCount).firstNotNullOfOrNull { i ->
+            node.getChild(i)?.let { findSurface(it, depth + 1) }
+        }
+    }
 
     override fun onInterrupt() {}
 }

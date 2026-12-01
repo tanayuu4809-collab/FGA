@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.runner
 
+import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.util.SplitScreen
 import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import android.app.Service
 import android.content.ClipboardManager
@@ -11,7 +13,6 @@ import dagger.hilt.EntryPoints
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ServiceScoped
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.di.script.ScriptComponent
 import io.github.fate_grand_automata.di.script.ScriptComponentBuilder
 import io.github.fate_grand_automata.di.script.ScriptEntryPoint
@@ -74,7 +75,8 @@ class ScriptManager @Inject constructor(
     private val clipboardManager: ClipboardManager,
     private val messageBox: ScriptRunnerMessageBox,
     @param:ServiceCoroutineScope private val scope: CoroutineScope,
-    private val launcherResponseHandler: ScriptLauncherResponseHandler
+    private val launcherResponseHandler: ScriptLauncherResponseHandler,
+    private val splitScreen: SplitScreen
 ) {
     var scriptState: ScriptState = ScriptState.Stopped
         private set
@@ -429,7 +431,7 @@ class ScriptManager @Inject constructor(
 
         if (prefsCore.gameAreaMode.get() == GameAreaMode.Split) {
             // What the game area will be for this run, so a wrong one is visible right away
-            val bounds = TapperService.instance?.findFgoWindowBounds()
+            val bounds = splitScreen.refresh()
             val text = if (bounds == null) {
                 context.getString(R.string.split_screen_fgo_window_not_found)
             } else context.getString(R.string.split_screen_fgo_window, bounds.toShortString())

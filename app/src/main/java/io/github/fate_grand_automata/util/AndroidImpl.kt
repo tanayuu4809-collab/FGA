@@ -22,6 +22,7 @@ class AndroidImpl @Inject constructor(
     private val preferences: IPreferences,
     private val cutoutManager: CutoutManager,
     private val highlightManager: HighlightManager,
+    private val splitScreen: SplitScreen,
     @param:ServiceCoroutineScope private val scope: CoroutineScope
 ) : PlatformImpl {
     override val windowRegion get() = cutoutManager.getCutoutAppliedRegion()
@@ -35,6 +36,8 @@ class AndroidImpl @Inject constructor(
     override fun getResizableBlankPattern(): Pattern = DroidCvPattern()
 
     override fun highlight(region: Region, duration: Duration, color: HighlightColor) {
+        // In a split screen, FGA works in a virtual screen; see SplitScreen
+        val region = if (splitScreen.isActive) splitScreen.toScreen(region) else region
         scope.launch {
             try {
                 highlightManager.add(region, color)

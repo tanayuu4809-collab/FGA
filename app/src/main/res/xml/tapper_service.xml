@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-    flagRetrieveInteractiveWindows and canRetrieveWindowContent let TapperService find FGO's window
+    flagRetrieveInteractiveWindows, flagIncludeNotImportantViews and canRetrieveWindowContent let
+    TapperService find where FGO draws
     for the split screen game area mode. Changing them means users have to turn the service off and
     on again.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityEventTypes="typeWindowStateChanged"
-    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
     android:description="@string/tapper_service_description" />

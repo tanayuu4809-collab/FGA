@@ -29,8 +29,7 @@ class MediaProjectionScreenshotService(
     private val imageSize: Size,
     private val screenDensity: Int,
     private val storageProvider: StorageProvider,
-    private val colorManager: ColorManager,
-    override val screenScale: Double? = null
+    private val colorManager: ColorManager
 ) : ScreenshotService {
     private val bufferMat = Mat()
     private val grayscaleMat = Mat()

@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.runner
 
+import io.github.fate_grand_automata.imaging.SplitScreenshotService
+import io.github.fate_grand_automata.util.SplitScreen
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import android.app.Activity
@@ -38,7 +40,8 @@ class ScreenshotServiceHolder @Inject constructor(
     private val colorManager: ColorManager,
     private val mediaProjectionManager: MediaProjectionManager,
     private val platformImpl: PlatformImpl,
-    private val prefsCore: PrefsCore
+    private val prefsCore: PrefsCore,
+    private val splitScreen: SplitScreen
 ) : AutoCloseable {
     var screenshotService: ScreenshotService? = null
         private set
@@ -110,14 +113,21 @@ class ScreenshotServiceHolder @Inject constructor(
     }
 
     /**
-     * For [GameAreaMode.Split]: FGO's window is a landscape part of a portrait screen, smaller
-     * than the 720p images get matched at, and it can move between runs. So the screen is
-     * captured as it is, unrotated and at its own size, and [ScreenshotManager] crops FGO's window
-     * out of each capture and scales it up.
+     * For [GameAreaMode.Split]: the real screen is captured as it is (portrait, native size), and
+     * [SplitScreenshotService] turns each capture into one of the virtual landscape screen FGO
+     * lays itself out for, at the scale images are matched at.
      */
     private fun prepareSplitScreenshotService() {
         val metrics = display.metrics
-        val size = Size(metrics.widthPixels, metrics.heightPixels)
+        val screenSize = Size(metrics.widthPixels, metrics.heightPixels)
+
+        val virtualSize = splitScreen.virtualSize
+        val imageScale = RealScale(
+            gameAreaManager = FgoGameAreaManager(virtualSize, offset = { Location() })
+        ).screenToImage ?: 1.0
+        val imageSize = virtualSize * imageScale
+
+        Timber.i("Split screen capture: screen $screenSize, virtual $virtualSize, images $imageSize")
 
         screenshotService = try {
             if (!prefs.wantsMediaProjectionToken) {
@@ -133,14 +143,18 @@ class ScreenshotServiceHolder @Inject constructor(
 
                 mediaProjectionManager.getMediaProjection(Activity.RESULT_OK, token)
                     ?.let { mediaProjection ->
-                        MediaProjectionScreenshotService(
-                            context,
-                            mediaProjection,
-                            size,
-                            metrics.densityDpi,
-                            storageProvider,
-                            colorManager,
-                            screenScale = 1.0
+                        SplitScreenshotService(
+                            MediaProjectionScreenshotService(
+                                context,
+                                mediaProjection,
+                                screenSize,
+                                metrics.densityDpi,
+                                storageProvider,
+                                colorManager
+                            ),
+                            splitScreen,
+                            imageSize,
+                            platformImpl.getResizableBlankPattern()
                         )
                     }
                     ?: run {

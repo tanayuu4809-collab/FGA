@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.accessibility
 
+import io.github.fate_grand_automata.util.SplitScreen
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
@@ -21,13 +22,19 @@ import kotlin.math.*
  */
 class AccessibilityGestures @Inject constructor(
     private val gesturePrefs: IGesturesPreferences,
-    private val wait: Waiter
+    private val wait: Waiter,
+    private val splitScreen: SplitScreen
 ) : GestureService {
+    // In a split screen, FGA works in a virtual screen; see SplitScreen
+    private fun Location.onScreen() = if (splitScreen.isActive) splitScreen.toScreen(this) else this
+
     fun Path.moveTo(location: Location) = apply {
+        val location = location.onScreen()
         moveTo(location.x.toFloat(), location.y.toFloat())
     }
 
     fun Path.lineTo(location: Location) = apply {
+        val location = location.onScreen()
         lineTo(location.x.toFloat(), location.y.toFloat())
     }
 

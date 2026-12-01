@@ -2,7 +2,6 @@ package io.github.lib_automata
 
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
-import kotlin.math.roundToInt
 
 /**
  * Responsible for taking screenshots via a [ScreenshotService]. The screenshots are
@@ -22,40 +21,9 @@ class ScreenshotManager @Inject constructor(
      * Takes a screenshot, crops it to the game area and then scales it to the image scale so
      * it can be used for image comparisons.
      */
-    private fun getScaledScreenshot(): Pattern {
-        val screenshot = screenshotService.takeScreenshot()
-        val imageScale = scale.screenToImage ?: 1.0
-        val gameArea = gameAreaManager.gameArea
-
-        val captureScale = screenshotService.screenScale
-            ?: return screenshot.crop(gameArea * imageScale)
-
-        // Captured at a scale of its own, e.g. a portrait split screen where FGO's window is a
-        // small part of the screen: crop at that scale, then bring the crop to the image scale
-        val cropped = screenshot.crop(
-            (gameArea * captureScale).clampTo(Size(screenshot.width, screenshot.height))
-        )
-        val target = Size(
-            (gameArea.width * imageScale).roundToInt(),
-            (gameArea.height * imageScale).roundToInt()
-        )
-
-        return if (cropped.width == target.width && cropped.height == target.height) {
-            cropped
-        } else cropped.use { it.resize(target) }
-    }
-
-    private fun Region.clampTo(size: Size): Region {
-        val x = x.coerceIn(0, size.width - 1)
-        val y = y.coerceIn(0, size.height - 1)
-
-        return Region(
-            x,
-            y,
-            width.coerceAtMost(size.width - x).coerceAtLeast(1),
-            height.coerceAtMost(size.height - y).coerceAtLeast(1)
-        )
-    }
+    private fun getScaledScreenshot(): Pattern =
+        screenshotService.takeScreenshot()
+            .crop(gameAreaManager.gameArea * (scale.screenToImage ?: 1.0))
 
     /**
      * Takes a screenshot and sets [usePreviousSnap] to `true`. All following [getScreenshot]
