@@ -234,9 +234,9 @@ class AutoBattle @Inject constructor(
 
     // Never use arbitrary "tap to advance" fallbacks. Match real visible controls
     // twice using independent captures; FGA result/quest handlers take priority.
-    private fun recoverUnrecognizedScreen() {
+    private fun recoverUnrecognizedScreen(): Boolean {
         unknownPollCount++
-        if (unknownPollCount % 3 != 0) return
+        if (unknownPollCount % 3 != 0) return false
 
         val target = useSameSnapIn {
             val close = locations.storyCloseRecoveryRegion
@@ -257,17 +257,17 @@ class AutoBattle @Inject constructor(
             recoveryCandidate = null
             recoveryMatches = 0
             if (unknownPollCount % 30 == 0) println("FGA-BLUESTACKS: unrecognized screen for " + unknownPollCount / 2 + "s")
-            return
+            return false
         }
 
         recoveryMatches = if (target.kind == recoveryCandidate) recoveryMatches + 1 else 1
         recoveryCandidate = target.kind
         if (recoveryMatches < 2) {
             println("FGA-BLUESTACKS: candidate " + target.kind)
-            return
+            return false
         }
         val now = System.nanoTime()
-        if (now - lastRecoveryTapAt < 2_500_000_000L) return
+        if (now - lastRecoveryTapAt < 2_500_000_000L) return false
 
         println("FGA-BLUESTACKS: verified " + target.kind + " -> tap " + target.point)
         target.point.click()
@@ -275,6 +275,7 @@ class AutoBattle @Inject constructor(
         recoveryMatches = 0
         recoveryCandidate = null
         unknownPollCount = 0
+        return true
     }
 
     private fun partyScreenVisible(): Boolean {
@@ -288,18 +289,61 @@ class AutoBattle @Inject constructor(
         return Regex("""L[1I]M[1I]TED""", RegexOption.IGNORE_CASE).containsMatchIn(header)
     }
 
+    private enum class PrePartyScreen { STORY_SKIP, PARTY, CLOSE, OTHER }
+
     private fun awaitPartyScreen() {
+        // A support selection may be followed by a story/dialogue rather than the
+        // party screen. Reuse the normal story handlers during this transition.
         var consecutive = 0
-        repeat(16) {
-            val visible = useSameSnapIn { partyScreenVisible() }
-            consecutive = if (visible) consecutive + 1 else 0
-            if (consecutive >= 2) {
-                println("FGA-BLUESTACKS: party confirmed")
-                return
+        var idleSince = System.nanoTime()
+        val deadline = idleSince + 120_000_000_000L
+        unknownPollCount = 0
+        recoveryCandidate = null
+        recoveryMatches = 0
+
+        while (System.nanoTime() < deadline &&
+            System.nanoTime() - idleSince < 30_000_000_000L) {
+            val screen = useSameSnapIn {
+                when {
+                    needsToStorySkip() -> PrePartyScreen.STORY_SKIP
+                    partyScreenVisible() -> PrePartyScreen.PARTY
+                    isInInterludeEndScreen() -> PrePartyScreen.CLOSE
+                    else -> PrePartyScreen.OTHER
+                }
+            }
+            if (screen == PrePartyScreen.PARTY) {
+                consecutive++
+                if (consecutive >= 2) {
+                    println("FGA-BLUESTACKS: party confirmed")
+                    return
+                }
+            } else {
+                consecutive = 0
+                val advanced = when (screen) {
+                    PrePartyScreen.STORY_SKIP -> {
+                        println("FGA-BLUESTACKS: pre-party STORY_SKIP")
+                        skipStory()
+                        true
+                    }
+                    PrePartyScreen.CLOSE -> {
+                        println("FGA-BLUESTACKS: pre-party CLOSE")
+                        locations.interludeCloseClick.click()
+                        true
+                    }
+                    // Exactly the existing normal-loop NEXT/CLOSE recovery.
+                    PrePartyScreen.OTHER -> recoverUnrecognizedScreen()
+                    PrePartyScreen.PARTY -> false
+                }
+                if (advanced) {
+                    idleSince = System.nanoTime()
+                    unknownPollCount = 0
+                    recoveryCandidate = null
+                    recoveryMatches = 0
+                }
             }
             0.6.seconds.wait()
         }
-        error("BLUESTACKS: party not confirmed; no blind Start Quest tap")
+        error("BLUESTACKS: party not confirmed after story recovery; no blind Start Quest tap")
     }
 
     /**
@@ -519,7 +563,8 @@ class AutoBattle @Inject constructor(
         support.selectSupport()
 
         if (!isContinuing) {
-            // Detect actual party screen instead of assuming a fixed transition time.
+            // A new quest can have story screens before party confirmation.
+            storySkipPossible = true
             awaitPartyScreen()
             startQuest()
             // Short settle time; the main loop will recognize post-battle screens.
