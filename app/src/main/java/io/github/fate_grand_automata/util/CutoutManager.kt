@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.util
 import android.app.Activity
 import android.os.Build
 import android.view.Surface
+import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.lib_automata.Region
@@ -88,6 +89,16 @@ class CutoutManager @Inject constructor(
                 // if the camera is on the right, use the right offset as x
                 val x = if (display.rotation == Surface.ROTATION_270) r else l
                 Region(x, t, w - l - r, h - t - b)
+            }
+
+            GameAreaMode.Split -> {
+                val bounds = TapperService.instance?.findFgoWindowBounds()
+                if (bounds == null) {
+                    Timber.w("Split screen: FGO's window not found, using the whole screen")
+                    Region(0, 0, w, h)
+                } else {
+                    Region(bounds.left, bounds.top, bounds.width(), bounds.height())
+                }
             }
         }
     }

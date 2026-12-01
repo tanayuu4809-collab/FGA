@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.runner
 
+import io.github.fate_grand_automata.prefs.core.GameAreaMode
 import android.app.Service
 import android.content.ClipboardManager
 import android.content.Context
@@ -412,6 +413,16 @@ class ScriptManager @Inject constructor(
             }
 
             return
+        }
+
+        if (prefsCore.gameAreaMode.get() == GameAreaMode.Split) {
+            // What the game area will be for this run, so a wrong one is visible right away
+            val bounds = TapperService.instance?.findFgoWindowBounds()
+            val text = if (bounds == null) {
+                context.getString(R.string.split_screen_fgo_window_not_found)
+            } else context.getString(R.string.split_screen_fgo_window, bounds.toShortString())
+            Timber.i(text)
+            messages.toast(text)
         }
 
         uiStateHolder.isPlayButtonEnabled = false

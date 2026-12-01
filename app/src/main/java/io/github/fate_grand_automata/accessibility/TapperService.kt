@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import androidx.compose.runtime.State
@@ -73,6 +74,31 @@ class TapperService : AccessibilityService() {
             else -> {}
         }
     }
+
+    /**
+     * Where FGO's window is on screen, for [GameAreaMode.Split]. Null when no window of a
+     * known FGO package is showing.
+     *
+     * Needs `flagRetrieveInteractiveWindows` and `canRetrieveWindowContent` in
+     * tapper_service.xml; the window root is what tells which app a window belongs to.
+     */
+    fun findFgoWindowBounds(): Rect? =
+        try {
+            windows.firstNotNullOfOrNull { window ->
+                val packageName = window.root?.packageName?.toString()
+                    ?: return@firstNotNullOfOrNull null
+
+                if (GameServers.fromPackageName(packageName) == null) {
+                    return@firstNotNullOfOrNull null
+                }
+
+                Rect().also { window.getBoundsInScreen(it) }
+                    .takeIf { !it.isEmpty }
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to read the FGO window")
+            null
+        }
 
     override fun onInterrupt() {}
 }

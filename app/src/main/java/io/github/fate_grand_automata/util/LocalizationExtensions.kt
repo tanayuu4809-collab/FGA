@@ -205,6 +205,7 @@ val GameAreaMode.stringRes
         GameAreaMode.Default -> R.string.p_game_area_default
         GameAreaMode.Duo -> R.string.p_game_area_duo
         GameAreaMode.Custom -> R.string.p_game_area_custom
+        GameAreaMode.Split -> R.string.p_game_area_split
     }
 
 val GameServer.stringRes

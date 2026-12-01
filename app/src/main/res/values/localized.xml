@@ -644,4 +644,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_github_update_stable_only_summary">"Off: also install test builds, which can be unstable."</string>
     <string name="p_story_fast_start">"Story mode: fast quest start"</string>
     <string name="p_story_fast_start_summary">"After picking a quest, press Start as soon as the confirmation shows, without the usual 2.5 s wait. Turn off if AP refills or Ordeal Call pods misbehave."</string>
+    <string name="p_game_area_split">"Split screen (follows FGO\'s window)"</string>
+    <string name="split_screen_fgo_window">"Split screen: FGO window %1$s"</string>
+    <string name="split_screen_fgo_window_not_found">"Split screen: FGO\'s window not found. Turn FGA\'s accessibility service off and on again, then retry."</string>
 </resources>
